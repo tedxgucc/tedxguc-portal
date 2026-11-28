@@ -52,17 +52,14 @@ export default function BoardPage() {
       {people.length > 0 && <Button onClick={() => setOpen(0)}><Play size={16} aria-hidden="true" />Meet the board</Button>}
     </div>
     {error ? <div className="grid gap-s3 justify-items-start"><p role="alert">{error}</p><Button variant="secondary" onClick={load}>Try again</Button></div> : !data ? <Skeleton h={440} /> : <div className="bd">
-      {data.members.filter((m) => m.role === 'chairman').map((m) => (
-        <button key={m.name} type="button" className="bd-chair" onClick={() => setOpen(indexOf(m))} aria-label={`Meet ${m.name}, Chairman`}>
-          <span className="bd-chair__photo"><Portrait m={m} big /></span>
-          <span className="bd-chair__text">
-            <span className="tx-label">Chairman · TEDxGUC</span>
-            <span className="bd-chair__name">{m.name}</span>
-            <span className="bd-chair__bio">{m.bio?.trim() || 'Leads TEDxGUC this season, bringing ideas worth spreading to campus.'}</span>
-            <span className="bd-chair__go"><Play size={14} aria-hidden="true" />Meet {m.name.split(' ')[0]}</span>
-          </span>
-        </button>
-      ))}
+      {data.members.some((m) => m.role === 'chairman') && (
+        <section className="bd-div" aria-labelledby="bd-chair">
+          <div className="bd-div__head"><h2 id="bd-chair">Chairman</h2></div>
+          <ul className="bd-grid">
+            {data.members.filter((m) => m.role === 'chairman').map((m) => <li key={m.name}><PersonCard m={m} role="Chairman" unit="TEDxGUC" lead onPick={() => setOpen(indexOf(m))} /></li>)}
+          </ul>
+        </section>
+      )}
       {divisions.map((d, di) => {
         const curators = data.members.filter((m) => m.role === 'curator' && m.division === d.name);
         return (
@@ -87,10 +84,10 @@ export default function BoardPage() {
 
 const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
-function Portrait({ m, big = false }: { m: BoardMember; big?: boolean }) {
+function Portrait({ m }: { m: BoardMember }) {
   return m.photo_url
     ? <img src={m.photo_url} alt="" loading="lazy" decoding="async" />
-    : <span className={'bd-initials' + (big ? ' bd-initials--big' : '')} aria-hidden="true"><span>{initials(m.name)}</span></span>;
+    : <span className="bd-initials" aria-hidden="true"><span>{initials(m.name)}</span></span>;
 }
 
 function PersonCard({ m, role, unit, lead = false, onPick }: { m: BoardMember; role: string; unit: string; lead?: boolean; onPick: () => void }) {
