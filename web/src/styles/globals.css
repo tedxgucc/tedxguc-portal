@@ -193,3 +193,11 @@ a { color: inherit; }
 /* Compact segmented switch for tight spots (account menu): equal columns, never scrolls. */
 .tx-seg.tx-seg--fit { grid-auto-columns: minmax(0, 1fr); overflow: visible; }
 .tx-seg.tx-seg--fit button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; min-width: 0; padding: 0 6px; font-size: 11px; letter-spacing: .06em; overflow: hidden; text-overflow: ellipsis; }
+
+/* Date and time boxes shrink with their column (they used to spill out of narrow dialogs). */
+.tx-field input, .tx-field select, .tx-field textarea { min-width: 0; max-width: 100%; box-sizing: border-box; }
+input[type="date"], input[type="datetime-local"], input[type="time"] { min-width: 0; max-width: 100%; }
+input[type="datetime-local"]::-webkit-datetime-edit { overflow: hidden; }
+.tx-modal__body, [role="dialog"] .grid { min-width: 0; }
+[role="dialog"] { overflow-x: hidden; }
+.tx-input, .tx-select { min-width: 0; }
