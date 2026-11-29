@@ -3,6 +3,10 @@ import { ApiError } from './types';
 // Database error codes → microcopy in the design system's voice
 // (short, no exclamation marks, says how to fix it).
 const messages: Record<string, string> = {
+  call_not_open: 'This call for speakers is closed.',
+  missing_answers: 'Please answer all the required questions.',
+  invalid_video_link: 'Add a Google Drive link to your video (it starts with https://drive.google.com).',
+  already_applied_to_speak: 'This email has already applied to this call. We have your application.',
   void_the_bank_out: 'This cash came from a bank out. Void that bank out instead: both sides go together.',
   withdrawal_locked: 'A bank-to-cash withdrawal can’t be edited. Void it and record it again.',
   cannot_reset_yourself: 'Change your own password from your profile.',

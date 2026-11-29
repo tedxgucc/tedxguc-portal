@@ -123,3 +123,6 @@ export function canAssignTask(me: Me | null, team: Team | null | undefined, memb
     && (member.division_id === me.division_id || teams.some((t) => t.division_id === me.division_id && isInTeam(member, t.id)));
   return me.role === 'executive' && member.role === 'associate' && isInTeam(member, team.id);
 }
+
+/** Talks workspace (speakers, calls, events, contacts): Chairman, Talks Curator, Talks Executives. */
+export const canUseTalks = (me: Me | null) => !!me && (me.role === 'chairman' || ((me.role === 'curator' || me.role === 'executive') && me.division_kind === 'talks'));

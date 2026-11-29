@@ -1,6 +1,7 @@
 'use client';
 /* eslint-disable @next/next/no-img-element */
 import { OrientationNotice } from '@/components/public/OrientationNotice';
+import { SpeakerCallNotice } from '@/components/public/SpeakerCallNotice';
 import { ArrowDown, ArrowRight, ArrowUpRight, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
@@ -85,6 +86,7 @@ export default function HomeClient({ initial }: { initial?: HomeData }) {
   return <>
     <div className="hm public-home-hero rd-home">
       <OrientationNotice />
+      <SpeakerCallNotice />
       <section className="rd-hero" ref={heroRef} aria-labelledby="home-title">
         <div className="rd-dot" ref={dotRef}>
           <svg viewBox="0 0 500 500" aria-hidden="true"><defs><path id="rd-ring" d="M250 250 m-226 0 a226 226 0 1 1 452 0 a226 226 0 1 1 -452 0" /></defs>

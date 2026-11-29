@@ -24,6 +24,10 @@ export class HttpError extends Error {
 
 // Database errors raised as `raise exception 'code'` → friendly HTTP errors.
 const dbErrors: Record<string, [number, string]> = {
+  call_not_open: [400, 'This call for speakers is closed.'],
+  missing_answers: [400, 'Please answer all the required questions.'],
+  invalid_video_link: [400, 'Add a Google Drive link to your video (it starts with https://drive.google.com).'],
+  already_applied_to_speak: [409, 'This email has already applied to this call. We have your application.'],
   orientation_not_found: [404, 'We could not find that orientation day.'],
   orientation_over: [400, 'That orientation day has already passed.'],
   invalid_guc_id: [400, 'Enter your GUC ID, like 58-12345.'],

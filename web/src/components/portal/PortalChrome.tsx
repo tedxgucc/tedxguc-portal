@@ -2,13 +2,12 @@
 // Portal chrome (design system: AppChrome): sticky top bar with the lockup,
 // notifications and avatar; a 248px sidebar on desktop; five tabs on mobile.
 import {
-  Bell, CalendarClock, CalendarDays, CircleUser, CreditCard, Globe, Inbox, Settings2, ClipboardCheck, FileSignature, FolderOpen, LayoutDashboard, Megaphone, Menu, Package, ScanLine, Sparkles, SquareKanban, UserSearch, Users, Wallet,
-} from 'lucide-react';
+  Bell, CalendarClock, CalendarDays, CircleUser, CreditCard, Globe, Inbox, Settings2, ClipboardCheck, FileSignature, FolderOpen, LayoutDashboard, Megaphone, Menu, Package, ScanLine, Sparkles, SquareKanban, UserSearch, Users, Wallet, Mic } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Lockup } from '@/components/Brand';
-import { canLeadOperations, canManageSignUps, canOpenInbox, canOpenSiteEditor, canRecordCashOut, canRecordDeposits, canScanTickets, roleLabel } from '@/lib/roles';
+import { canLeadOperations, canManageSignUps, canOpenInbox, canOpenSiteEditor, canRecordCashOut, canRecordDeposits, canScanTickets, canUseTalks, roleLabel } from '@/lib/roles';
 import { AccountMenu } from './AccountMenu';
 import { usePortal } from './PortalContext';
 import { HeaderDropdowns } from './HeaderDropdowns';
@@ -44,6 +43,7 @@ export function useNav() {
       items: [
         { href: '/portal/team', label: me.role === 'executive' ? 'My team' : 'Team', icon: Users },
         { href: '/portal/recruitment', label: 'Recruitment', icon: UserSearch, show: me.role !== 'associate' && !!me.role },
+        { href: '/portal/talks', label: 'Talks', icon: Mic, show: canUseTalks(me) },
       ],
     },
     {

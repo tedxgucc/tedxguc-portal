@@ -13,6 +13,8 @@
 //   POST { action: 'orientation', day_id, name, guc_id, email, team_ids, consent: true, turnstile_token }
 //   Portal access: email a 6-digit code to choose a new password
 //   POST { action: 'password_reset', email }
+//   Call for speakers
+//   POST { action: 'speak', call_id, name, email, phone?, organization?, topic, answers: {idea, why, tedx, …}, video_url, consent: true, turnstile_token }
 //   Packages (FR-16)
 //   POST { action: 'submit_proof', status_token, proof_path?, reference? }
 //   POST { action: 'cancel_order', status_token }
@@ -188,6 +190,29 @@ Deno.serve(handle(async (req) => {
           after: ["Didn't ask for this? Ignore this email: your password stays the same.", 'The code works once and expires in an hour.'],
         });
       }
+      return json({ ok: true });
+    }
+
+    case 'speak': {
+      // Call for speakers: the application goes into the Talks team's speaker database.
+      requireConsent(body);
+      await verifyTurnstile(str(body.turnstile_token, 2048), ip);
+      const email = str(body.email, 254).toLowerCase();
+      await limit(`speak:${email}`, 3, 3600);
+      const raw = typeof body.answers === 'object' && body.answers ? body.answers as Record<string, unknown> : {};
+      const answers: Record<string, string> = {};
+      for (const [k, v] of Object.entries(raw).slice(0, 30)) if (/^[a-z0-9_]{1,40}$/i.test(k)) answers[k] = str(v, 3000);
+      const name = str(body.name, 120);
+      const { data, error } = await admin.rpc('apply_to_speak', {
+        p_call_id: str(body.call_id, 64), p_name: name, p_email: email, p_phone: str(body.phone, 30),
+        p_organization: str(body.organization, 160), p_topic: str(body.topic, 200), p_answers: answers, p_video_url: str(body.video_url, 500),
+      });
+      if (error) throw fromDbError(error);
+      await sendNotice(email, 'We got your TEDxGUC speaker application', {
+        kicker: 'Call for speakers', title: `Thank you, ${name.split(' ')[0]}.`,
+        paragraphs: [`We received your application to speak at TEDxGUC (${data.call_title}). The Talks team reviews every idea and will contact you by email or phone if you're shortlisted.`],
+        after: ['You don\'t need to do anything else for now.'],
+      }).catch((e) => console.error('speaker email', e));
       return json({ ok: true });
     }
 
