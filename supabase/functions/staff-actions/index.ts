@@ -187,7 +187,7 @@ async function draftMemo(input: Record<string, unknown>) {
       generationConfig: { maxOutputTokens: 8192, temperature: 0.4, ...(thinking ? { thinkingConfig: { thinkingLevel: 'low' } } : {}) },
     }),
   });
-  const tries: [string, boolean, number][] = [['gemini-3.8-flash', true, 0], ['gemini-3.8-flash', true, 1500], ['gemini-2.5-flash', false, 0], ['gemini-2.5-flash-lite', false, 1500]];
+  const tries: [string, boolean, number][] = [['gemini-3.8-flash', true, 0], ['gemini-3.8-flash', true, 1500], ['gemini-3.5-flash', true, 0], ['gemini-3.5-flash-lite', true, 1000], ['gemini-3.8-flash', true, 3000]];
   let res: Response | null = null;
   for (const [model, thinking, wait] of tries) {
     if (wait) await new Promise((r) => setTimeout(r, wait));
