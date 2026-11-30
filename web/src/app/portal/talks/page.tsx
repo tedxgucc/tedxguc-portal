@@ -52,7 +52,7 @@ function SpeakersTab() {
   const toast = useToast();
   const { rows, load } = useRows<TalkSpeaker>('talk_speakers');
   const { rows: calls } = useRows<SpeakerCall>('speaker_calls');
-  const [view, setView] = useState<'screening' | 'database'>('screening');
+  const [view, setView] = useState<'screening' | 'database'>('database');
   const [q, setQ] = useState('');
   const [genre, setGenre] = useState('');
   const [editing, setEditing] = useState<TalkSpeaker | 'new' | null>(null);
@@ -73,7 +73,7 @@ function SpeakersTab() {
   return (
     <div className="grid gap-s4">
       <div className="max-w-[460px]">
-        <Segmented label="List" value={view} onChange={setView} options={[{ value: 'screening', label: `Screening (${nScreening})` }, { value: 'database', label: `Database (${(rows?.length ?? 0) - nScreening})` }]} />
+        <Segmented label="List" value={view} onChange={setView} options={[{ value: 'database', label: `Database (${(rows?.length ?? 0) - nScreening})` }, { value: 'screening', label: `Screening (${nScreening})` }]} />
       </div>
       <div className="flex flex-wrap items-end gap-s3">
         {view === 'database' && <Button onClick={() => setEditing('new')}><Plus aria-hidden="true" />Add speaker</Button>}
