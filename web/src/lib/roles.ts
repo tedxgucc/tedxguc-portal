@@ -126,3 +126,8 @@ export function canAssignTask(me: Me | null, team: Team | null | undefined, memb
 
 /** Talks workspace (speakers, calls, events, contacts): Chairman, Talks Curator, Talks Executives. */
 export const canUseTalks = (me: Me | null) => !!me && (me.role === 'chairman' || ((me.role === 'curator' || me.role === 'executive') && me.division_kind === 'talks'));
+
+// Partnerships workspace: leads see everything; Partnerships Associates add and see their own.
+export const leadsPartnerships = (me: Me | null) => !!me && (me.role === 'chairman'
+  || (me.role === 'curator' && me.division_kind === 'operations') || (me.role === 'executive' && me.team_kind === 'partnerships'));
+export const canUsePartnerships = (me: Me | null) => leadsPartnerships(me) || (!!me && me.role === 'associate' && me.team_kind === 'partnerships');
