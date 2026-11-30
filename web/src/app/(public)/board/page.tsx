@@ -58,10 +58,7 @@ export default function BoardPage() {
         {group.caption && <figcaption>{group.caption}</figcaption>}
       </figure>
     )}
-    <div className="flex flex-wrap items-end justify-between gap-s4 mb-s5">
-      <p className="body-lg text-ink-2 max-w-[640px]">
-        {data ? `One Chairman, ${counts.curators} Curators and ${counts.executives} Executives leading TEDxGUC.` : 'The people leading TEDxGUC.'} Tap anyone to meet them.
-      </p>
+    <div className="flex flex-wrap items-end gap-s4 mb-s5">
       {people.length > 0 && <Button onClick={() => setOpen(0)}><Play size={16} aria-hidden="true" />Meet the board</Button>}
     </div>
     {error ? <div className="grid gap-s3 justify-items-start"><p role="alert">{error}</p><Button variant="secondary" onClick={load}>Try again</Button></div> : !data ? <Skeleton h={440} /> : <div className="bd">

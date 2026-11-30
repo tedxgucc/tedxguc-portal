@@ -27,6 +27,15 @@ function AdjustDialog({ job, done }: { job: Job; done: (f: File | null) => void 
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [busy, setBusy] = useState(false);
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+  // Fit the preview to the dialog's real width (not the window's).
+  const box = useRef<HTMLDivElement>(null);
+  const [boxW, setBoxW] = useState(0);
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const ro = new ResizeObserver(() => setBoxW(el.clientWidth));
+    ro.observe(el); setBoxW(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     const url = URL.createObjectURL(job.file);
@@ -41,7 +50,7 @@ function AdjustDialog({ job, done }: { job: Job; done: (f: File | null) => void 
   const sw = img ? (rot % 180 ? img.naturalHeight : img.naturalWidth) : 1;
   const sh = img ? (rot % 180 ? img.naturalWidth : img.naturalHeight) : 1;
   const a = aspect ?? sw / sh;
-  const vw = Math.min(VIEW_W, typeof window !== 'undefined' ? window.innerWidth - 64 : VIEW_W);
+  const vw = Math.min(VIEW_W, boxW || 300);
   const vh = Math.min(vw / a, typeof window !== 'undefined' ? Math.max(200, Math.min(400, window.innerHeight - 360)) : 400);
   const fw = vh * a;
   const base = Math.max(fw / sw, vh / sh);
@@ -70,7 +79,7 @@ function AdjustDialog({ job, done }: { job: Job; done: (f: File | null) => void 
   return (
     <Modal open onClose={() => done(null)} title={job.title ?? 'Adjust photo'}
       actions={<><Button variant="secondary" onClick={() => done(null)}>Cancel</Button><Button onClick={use} loading={busy} disabled={!img}>Use photo</Button></>}>
-      <div className="grid gap-s4 justify-items-center">
+      <div ref={box} className="grid gap-s4 justify-items-center w-full min-w-0">
         <div
           className="relative overflow-hidden bg-black touch-none select-none cursor-grab active:cursor-grabbing"
           style={{ width: fw, height: vh, borderRadius: job.round ? '50%' : 12 }}
@@ -88,7 +97,7 @@ function AdjustDialog({ job, done }: { job: Job; done: (f: File | null) => void 
           <span className="tx-label">Zoom</span>
           <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
         </label>
-        <div className="flex flex-wrap gap-s2 justify-center">
+        <div className="flex flex-wrap gap-s2 justify-center w-full">
           {!job.round && SHAPES.map((s) => (
             <Button key={s.label} small variant={aspect === s.v ? 'primary' : 'secondary'} onClick={() => { setAspect(s.v); setPos({ x: 0, y: 0 }); }}>{s.label}</Button>
           ))}
