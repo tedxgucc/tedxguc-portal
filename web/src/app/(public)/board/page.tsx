@@ -26,6 +26,13 @@ export default function BoardPage() {
     } catch { setError('The board could not be loaded. Please try again.'); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  const [group, setGroup] = useState<{ url: string; caption?: string } | null>(null);
+  useEffect(() => {
+    api.getSections(['board_photo']).then((r) => {
+      const b = (r.board_photo?.body ?? {}) as { image_url?: string; caption?: string };
+      if (b.image_url) setGroup({ url: b.image_url, caption: b.caption });
+    }).catch(() => {});
+  }, []);
 
   const divisions = useMemo(() => (data?.divisions ?? []).filter((d) => divisionOrder.includes(d.kind)).sort((a, b) => divisionOrder.indexOf(a.kind) - divisionOrder.indexOf(b.kind)), [data]);
   const teamsOf = useCallback((d: Division) => (data?.teams ?? []).filter((t) => t.division_id === d.id && teamOrder.includes(t.kind)).sort((a, b) => teamOrder.indexOf(a.kind) - teamOrder.indexOf(b.kind)), [data]);
@@ -45,6 +52,12 @@ export default function BoardPage() {
 
   return <div className="mx-auto max-w-[1440px] px-s4 md:px-s6 pt-s7 md:pt-s8 pb-s7">
     <PageTitle label="The team" title="Board" />
+    {group && (
+      <figure className="bd-group">
+        <img src={group.url} alt={group.caption || 'The TEDxGUC board'} />
+        {group.caption && <figcaption>{group.caption}</figcaption>}
+      </figure>
+    )}
     <div className="flex flex-wrap items-end justify-between gap-s4 mb-s5">
       <p className="body-lg text-ink-2 max-w-[640px]">
         {data ? `One Chairman, ${counts.curators} Curators and ${counts.executives} Executives leading TEDxGUC.` : 'The people leading TEDxGUC.'} Tap anyone to meet them.

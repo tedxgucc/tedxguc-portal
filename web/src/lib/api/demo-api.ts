@@ -65,6 +65,7 @@ function fresh(): Store {
       { key: 'talks', owner_kind: 'talks', title: 'Talks', body: { text: 'We find, research and coach the speakers you see on stage.' }, is_published: true, updated_at: new Date().toISOString() },
       { key: 'operations', owner_kind: 'operations', title: 'Operations', body: { text: 'Venues, suppliers, partners and every event day.' }, is_published: true, updated_at: new Date().toISOString() },
       { key: 'org_development', owner_kind: 'org_development', title: 'Organizational Development', body: { text: 'We look after the people who make TEDxGUC.' }, is_published: false, updated_at: new Date().toISOString() },
+      { key: 'board_photo', owner_kind: null, title: 'Board group photo', body: {}, is_published: false, updated_at: new Date().toISOString() },
       { key: 'marketing', owner_kind: 'marketing', title: 'Marketing & Coordination', body: { text: 'Campaigns, copy, photos and design.' }, is_published: true, updated_at: new Date().toISOString() },
     ],
     staff: [],

@@ -95,3 +95,8 @@
   .bd-chair__photo { height: 64vw; min-height: 0; max-height: 300px; }
   .bd-chair__name { font-size: clamp(28px, 9vw, 40px); }
 }
+
+/* Full board group photo at the top (uploaded in Portal → Site). */
+.bd-group { margin: 0 0 var(--s6, 32px); border-radius: 20px; overflow: hidden; border: 1px solid var(--line, rgba(255,255,255,.1)); background: var(--surface-2, #111); }
+.bd-group img { display: block; width: 100%; height: auto; max-height: 640px; object-fit: cover; }
+.bd-group figcaption { padding: 12px 16px; font-size: 14px; color: var(--ink-2, #aaa); }

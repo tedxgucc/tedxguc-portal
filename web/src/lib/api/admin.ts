@@ -18,7 +18,7 @@ export type RoleRequest = {
 };
 export type RoleRequestInput = { user_id: string; new_role: Role | null; new_team_id: string | null; new_division_id: string | null; remove: boolean; reason: string };
 export type AuditRow = { id: number; user_id: string | null; action: string; target_type: string; target_id: string | null; before: Record<string, unknown> | null; after: Record<string, unknown> | null; created_at: string };
-export type SiteSection = { key: string; owner_kind: DivisionKind | null; title: string; body: { text?: string; items?: { q: string; a: string }[] }; is_published: boolean; updated_at: string };
+export type SiteSection = { key: string; owner_kind: DivisionKind | null; title: string; body: { text?: string; items?: { q: string; a: string }[]; image_url?: string; caption?: string }; is_published: boolean; updated_at: string };
 export type Inquiry = { id: string; kind: 'partner' | 'contact'; name: string; email: string; phone: string | null; company: string | null; message: string; status: 'new' | 'handled'; handled_by: string | null; created_at: string };
 export type StaffRow = { event_id: string; user_id: string; duty: string };
 export type RunItem = { id: string; event_id: string; position: number; starts_at: string; ends_at: string | null; item: string; owner_id: string | null; notes: string | null };
@@ -54,7 +54,7 @@ export interface AdminApi {
   saveRunItem(input: RunItemInput): Promise<void>;
   deleteRunItem(id: string): Promise<void>;
   /** Upload a photo for the site (events, speakers, announcements); returns its public URL. */
-  uploadImage(file: File, folder: 'events' | 'speakers' | 'announcements' | 'partners'): Promise<string>;
+  uploadImage(file: File, folder: 'events' | 'speakers' | 'announcements' | 'partners' | 'group'): Promise<string>;
   listEventSpeakers(eventId: string): Promise<Speaker[]>;
   saveSpeaker(input: SpeakerInput): Promise<void>;
   deleteSpeaker(id: string): Promise<void>;

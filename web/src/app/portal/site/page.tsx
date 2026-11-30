@@ -1,7 +1,7 @@
 'use client';
 // Site editor (FR-1.4). The Chairman edits every section; each Curator
 // edits their own division's section. Public pages update on save.
-import { ExternalLink, Plus, Trash2 } from 'lucide-react';
+import { ExternalLink, ImagePlus, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { PageTitle } from '@/components/Brand';
@@ -16,6 +16,7 @@ const page: Record<string, { href: string; label: string }> = {
   about: { href: '/about', label: 'About page, top' },
   tedx: { href: '/about', label: 'About page, TED and TEDx' },
   faq: { href: '/contact', label: 'Contact page, FAQ' },
+  board_photo: { href: '/board', label: 'Board page, top photo' },
 };
 const where = (key: string) => page[key] ?? { href: '/about', label: 'About page, How we work' };
 
@@ -26,6 +27,7 @@ export default function SiteEditorPage() {
   const [key, setKey] = useState<string | null>(null);
   const [draft, setDraft] = useState<SiteSection | null>(null);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   const load = useCallback(() => {
     adminApi.listSections().then((all) => {
@@ -85,7 +87,28 @@ export default function SiteEditorPage() {
               <Link href={where(draft.key).href} target="_blank" className="text-body-sm inline-flex items-center gap-s1">View on site<ExternalLink size={14} aria-hidden="true" /></Link>
             </div>
             <TextInput label="Title" value={draft.title} maxLength={80} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-            {items ? (
+            {draft.key === 'board_photo' ? (
+              <div className="grid gap-s3">
+                <span className="tx-label">Photo</span>
+                {draft.body.image_url
+                  ? <img src={draft.body.image_url} alt="" className="w-full rounded-[var(--r-md,12px)] border border-[var(--line,#333)]" />
+                  : <p className="text-body-sm text-ink-3">No photo yet. Use a wide group photo (landscape works best).</p>}
+                <div className="flex flex-wrap gap-s2">
+                  <label className="tx-btn tx-btn--secondary cursor-pointer">
+                    <ImagePlus aria-hidden="true" />{uploading ? 'Uploading…' : draft.body.image_url ? 'Replace photo' : 'Upload photo'}
+                    <input type="file" accept="image/*" className="sr-only" disabled={uploading} onChange={async (e) => {
+                      const f = e.target.files?.[0]; e.target.value = '';
+                      if (!f) return;
+                      setUploading(true);
+                      try { const url = await adminApi.uploadImage(f, 'group'); setDraft((d) => d && { ...d, body: { ...d.body, image_url: url }, is_published: true }); }
+                      catch (x) { toast('bad', 'Couldn’t upload', (x as Error).message); } finally { setUploading(false); }
+                    }} />
+                  </label>
+                  {draft.body.image_url && <Button variant="ghost" onClick={() => setDraft({ ...draft, body: { ...draft.body, image_url: undefined }, is_published: false })}><Trash2 size={16} aria-hidden="true" />Remove</Button>}
+                </div>
+                <TextInput label="Caption (optional)" maxLength={140} value={draft.body.caption ?? ''} onChange={(e) => setDraft({ ...draft, body: { ...draft.body, caption: e.target.value } })} />
+              </div>
+            ) : items ? (
               <div className="grid gap-s3">
                 <span className="tx-label">Questions</span>
                 {items.map((it, i) => (
@@ -103,7 +126,7 @@ export default function SiteEditorPage() {
               <TextArea label="Text" rows={6} maxLength={1500} value={draft.body.text ?? ''} help={`${(draft.body.text ?? '').length} / 1500`}
                 onChange={(e) => setDraft({ ...draft, body: { ...draft.body, text: e.target.value } })} />
             )}
-            <Check2 label="Published: visitors can see this section" checked={draft.is_published} onChange={(e) => setDraft({ ...draft, is_published: e.target.checked })} />
+            {(draft.key !== 'board_photo' || draft.body.image_url) && <Check2 label="Published: visitors can see this section" checked={draft.is_published} onChange={(e) => setDraft({ ...draft, is_published: e.target.checked })} />}
             <div className="flex gap-s2">
               <Button loading={busy} disabled={!dirty} onClick={save}>Save</Button>
               <Button variant="secondary" disabled={!dirty} onClick={() => setDraft(original ?? null)}>Undo changes</Button>
