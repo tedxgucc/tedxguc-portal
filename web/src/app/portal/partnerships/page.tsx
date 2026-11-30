@@ -32,17 +32,17 @@ export default function PartnershipsPage() {
 
   if (!canUsePartnerships(me)) return <EmptyState title="Partnerships team only">The Chairman, the Operations Curator and the Partnerships team use this space.</EmptyState>;
 
-  const exportCsv = () => downloadCsv('partnerships', ['Company', 'Industry', 'Contact', 'Role', 'Phone', 'Email', 'Links', 'Notes', 'Added by', 'Added'],
+  const exportCsv = () => downloadCsv('partnerships', ['Sponsor', 'Industry', 'Contact', 'Role', 'Phone', 'Email', 'Links', 'Notes', 'Added by', 'Added'],
     shown.map((r) => [r.company, r.industry, r.contact_name, r.contact_role, r.phone, r.email, r.links, r.notes, who(r.created_by), r.created_at.slice(0, 10)]));
 
   return (
     <>
-      <PageTitle label="Partnerships" title={lead ? 'Partners database' : 'My companies'} />
-      {!lead && <p className="text-body text-ink-2 mb-s5 max-w-[640px]">Add the companies you reach out to. You see the ones you added; your Executive and Curator see everyone’s.</p>}
+      <PageTitle label="Partnerships" title={lead ? 'Sponsors database' : 'My sponsors'} />
+      {!lead && <p className="text-body text-ink-2 mb-s5 max-w-[640px]">Add the sponsors you reach out to. You see the ones you added; your Executive and Curator see everyone’s.</p>}
       <div className="grid gap-s4">
         <div className="flex flex-wrap items-end gap-s3">
-          <Button onClick={() => setEditing('new')}><Plus aria-hidden="true" />Add company</Button>
-          <div className="min-w-[220px] flex-1 max-w-[360px] relative"><TextInput label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Company, contact, email…" /><Search size={16} className="absolute right-[14px] bottom-[14px] text-ink-3" aria-hidden="true" /></div>
+          <Button onClick={() => setEditing('new')}><Plus aria-hidden="true" />Add sponsor</Button>
+          <div className="min-w-[220px] flex-1 max-w-[360px] relative"><TextInput label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Sponsor, contact, phone…" /><Search size={16} className="absolute right-[14px] bottom-[14px] text-ink-3" aria-hidden="true" /></div>
           <div className="min-w-[200px]"><Select label="Industry" value={industry} onChange={(e) => setIndustry(e.target.value)}>
             <option value="">All industries</option>{INDUSTRIES.map((g) => <option key={g} value={g}>{g} ({(rows ?? []).filter((r) => r.industry === g).length})</option>)}
           </Select></div>
@@ -52,7 +52,7 @@ export default function PartnershipsPage() {
           {lead && !!shown.length && <Button variant="secondary" small onClick={exportCsv}><Download size={16} aria-hidden="true" />CSV</Button>}
         </div>
         {rows === null ? <Skeleton h={220} /> : !shown.length ? (
-          <EmptyState title={rows.length ? 'No one matches.' : 'No companies yet.'}>{rows.length ? 'Try another search or filter.' : 'Add the first company you’re talking to.'}</EmptyState>
+          <EmptyState title={rows.length ? 'No one matches.' : 'No sponsors yet.'}>{rows.length ? 'Try another search or filter.' : 'Add the first sponsor you’re talking to.'}</EmptyState>
         ) : (
           <ul className="grid gap-s2">
             {shown.map((r) => (
@@ -81,12 +81,12 @@ function LeadModal({ row, canDelete, onClose, onSaved }: { row: PartnerLead | nu
   const set = (k: keyof PartnerLeadInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const clean = (v: string | null | undefined) => (v ?? '').trim() || null;
   const save = async () => {
-    if (!f.company.trim()) { toast('bad', 'Add the company name.'); return; }
+    if (!f.company.trim()) { toast('bad', 'Add the sponsor name.'); return; }
     setBusy('save');
     try {
       await partnershipsApi.save({ id: row?.id, company: f.company.trim(), industry: clean(f.industry), contact_name: clean(f.contact_name), contact_role: clean(f.contact_role),
         phone: clean(f.phone), email: clean(f.email)?.toLowerCase() ?? null, links: clean(f.links), notes: clean(f.notes) });
-      toast('ok', row ? 'Saved.' : 'Company added.'); onSaved();
+      toast('ok', row ? 'Saved.' : 'Sponsor added.'); onSaved();
     } catch (e) { toast('bad', 'Not saved.', (e as Error).message); } finally { setBusy(null); }
   };
   const remove = async () => {
@@ -96,11 +96,11 @@ function LeadModal({ row, canDelete, onClose, onSaved }: { row: PartnerLead | nu
     catch (e) { toast('bad', 'Not deleted.', (e as Error).message); } finally { setBusy(null); }
   };
   return (
-    <Modal open onClose={onClose} title={row ? row.company : 'Add a company'}
+    <Modal open onClose={onClose} title={row ? row.company : 'Add a sponsor'}
       actions={<>{row && canDelete && <Button variant="danger" onClick={remove} loading={busy === 'del'}><Trash2 size={16} aria-hidden="true" />Delete</Button>}<Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy === 'save'}>Save</Button></>}>
       <div className="grid gap-s4">
         <div className="grid gap-s4 sm:grid-cols-2">
-          <TextInput label="Company" value={f.company} onChange={set('company')} />
+          <TextInput label="Sponsor (brand)" value={f.company} onChange={set('company')} />
           <Select label="Industry" value={f.industry ?? ''} onChange={set('industry')}>
             <option value="">Not set</option>{INDUSTRIES.map((g) => <option key={g} value={g}>{g}</option>)}
           </Select>

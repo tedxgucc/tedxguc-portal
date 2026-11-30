@@ -12,9 +12,9 @@ export type PartnerLead = {
 export type PartnerLeadInput = Omit<PartnerLead, 'id' | 'created_by' | 'created_at'> & { id?: string };
 
 export const INDUSTRIES = [
-  'Banking & Finance', 'Telecom', 'Technology & Software', 'Food & Beverage', 'FMCG & Retail', 'Fashion & Beauty',
-  'Automotive', 'Real Estate & Construction', 'Health & Pharma', 'Education', 'Media & Advertising', 'Travel & Hospitality',
-  'Energy & Industry', 'NGO & Foundations', 'Other',
+  'Food & Beverage', 'Fashion & Apparel', 'Beauty & Personal Care', 'Entertainment & Games', 'Sports & Fitness', 'Printing & Services',
+  'Banking & Finance', 'Telecom', 'Technology & Software', 'FMCG & Retail', 'Automotive', 'Real Estate & Construction', 'Health & Pharma',
+  'Education', 'Media & Advertising', 'Travel & Hospitality', 'Energy & Industry', 'NGO & Foundations', 'Other',
 ];
 
 export interface PartnershipsApi {
