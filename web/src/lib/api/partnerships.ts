@@ -12,7 +12,7 @@ export type PartnerLead = {
 export type PartnerLeadInput = Omit<PartnerLead, 'id' | 'created_by' | 'created_at'> & { id?: string };
 
 export const INDUSTRIES = [
-  'Food & Beverage', 'Fashion & Apparel', 'Beauty & Personal Care', 'Entertainment & Games', 'Sports & Fitness', 'Printing & Services',
+  'Restaurants', 'Beverages & Coffee', 'Snacks & Packaged Food', 'Fashion & Apparel', 'Beauty & Personal Care', 'Entertainment & Games', 'Sports & Fitness', 'Printing & Services',
   'Banking & Finance', 'Telecom', 'Technology & Software', 'FMCG & Retail', 'Automotive', 'Real Estate & Construction', 'Health & Pharma',
   'Education', 'Media & Advertising', 'Travel & Hospitality', 'Energy & Industry', 'NGO & Foundations', 'Other',
 ];
@@ -47,7 +47,7 @@ function store(): PartnerLead[] {
   const at = (d: number) => new Date(Date.now() - d * 86400_000).toISOString();
   return (mem = [
     { id: 'pl-1', company: 'Nile Bank', industry: 'Banking & Finance', contact_name: 'Omar Said', contact_role: 'Marketing Manager', phone: '+20 100 000 0010', email: 'omar@example.com', links: null, notes: 'Interested in the main event. Call back in January.', created_by: 'u-chair', created_at: at(3) },
-    { id: 'pl-2', company: 'Fresh Juice Co.', industry: 'Food & Beverage', contact_name: 'Laila', contact_role: 'Brand lead', phone: null, email: 'laila@example.com', links: 'instagram.com/demo', notes: null, created_by: 'someone-else', created_at: at(6) },
+    { id: 'pl-2', company: 'Fresh Juice Co.', industry: 'Beverages & Coffee', contact_name: 'Laila', contact_role: 'Brand lead', phone: null, email: 'laila@example.com', links: 'instagram.com/demo', notes: null, created_by: 'someone-else', created_at: at(6) },
   ]);
 }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* ignore */ } };
