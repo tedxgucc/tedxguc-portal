@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { PageTitle, SectionHeading } from '@/components/Brand';
 import { usePortal } from '@/components/portal/PortalContext';
+import { usePhotoAdjust } from '@/components/portal/PhotoAdjust';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useToast } from '@/components/Toast';
 import { Avatar, Button, DivTag, TextArea, TextInput } from '@/components/ui';
@@ -49,7 +50,10 @@ export default function ProfilePage() {
       setBusy(null);
     }
   };
-  const pickPhoto = async (file: File | undefined) => {
+  const { adjust, dialog: adjustDialog } = usePhotoAdjust();
+  const pickPhoto = async (picked: File | undefined) => {
+    if (!picked) return;
+    const file = await adjust(picked, { round: true, title: 'Adjust your photo' });
     if (!file) return;
     setBusy('photo');
     try {
@@ -91,6 +95,7 @@ export default function ProfilePage() {
               </button>
               {me.photo_url && <button type="button" onClick={removePhoto} className="tx-link text-caption bg-transparent border-0 cursor-pointer p-0">Remove</button>}
               <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+              {adjustDialog}
             </div>
             <div className="min-w-0">
               <div className="font-semibold [overflow-wrap:anywhere]">{me.email}</div>

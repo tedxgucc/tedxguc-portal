@@ -6,12 +6,16 @@ import { useToast } from '@/components/Toast';
 import { Button } from '@/components/ui';
 import { adminApi } from '@/lib/api/admin';
 import { assetUrl } from '@/lib/env';
+import { usePhotoAdjust } from './PhotoAdjust';
 
 export function PhotoPicker({ url, onChange, label, folder, round }: { url: string | null; onChange: (u: string | null) => void; label: string; folder: 'events' | 'speakers' | 'announcements' | 'partners'; round?: boolean }) {
   const toast = useToast();
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const pick = async (f: File | undefined) => {
+  const { adjust, dialog } = usePhotoAdjust();
+  const pick = async (picked: File | undefined) => {
+    if (!picked) return;
+    const f = await adjust(picked, { round, aspect: folder === 'partners' ? null : round ? 1 : 16 / 9 });
     if (!f) return;
     setBusy(true);
     try { onChange(await adminApi.uploadImage(f, folder)); } catch (e) { toast('bad', 'Photo not added.', (e as Error).message); } finally { setBusy(false); }
@@ -33,6 +37,7 @@ export function PhotoPicker({ url, onChange, label, folder, round }: { url: stri
           <Button type="button" small variant="ghost" onClick={() => onChange(null)}>Remove</Button>
         </div>
       )}
+      {dialog}
     </div>
   );
 }

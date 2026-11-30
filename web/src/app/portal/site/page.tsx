@@ -11,6 +11,7 @@ import { Button, Check2, Chip, DivTag, EmptyState, Skeleton, TextArea, TextInput
 import { adminApi, type SiteSection } from '@/lib/api/admin';
 import { fmtRelative } from '@/lib/format';
 import { canEditSection, canOpenSiteEditor } from '@/lib/roles';
+import { usePhotoAdjust } from '@/components/portal/PhotoAdjust';
 
 const page: Record<string, { href: string; label: string }> = {
   about: { href: '/about', label: 'About page, top' },
@@ -28,6 +29,7 @@ export default function SiteEditorPage() {
   const [draft, setDraft] = useState<SiteSection | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const { adjust, dialog: adjustDialog } = usePhotoAdjust();
 
   const load = useCallback(() => {
     adminApi.listSections().then((all) => {
@@ -97,7 +99,8 @@ export default function SiteEditorPage() {
                   <label className="tx-btn tx-btn--secondary cursor-pointer">
                     <ImagePlus aria-hidden="true" />{uploading ? 'Uploading…' : draft.body.image_url ? 'Replace photo' : 'Upload photo'}
                     <input type="file" accept="image/*" className="sr-only" disabled={uploading} onChange={async (e) => {
-                      const f = e.target.files?.[0]; e.target.value = '';
+                      const picked = e.target.files?.[0]; e.target.value = '';
+                      const f = picked && await adjust(picked, { aspect: 16 / 9, title: 'Adjust the board photo' });
                       if (!f) return;
                       setUploading(true);
                       try { const url = await adminApi.uploadImage(f, 'group'); setDraft((d) => d && { ...d, body: { ...d.body, image_url: url }, is_published: true }); }
@@ -134,6 +137,7 @@ export default function SiteEditorPage() {
           </section>
         )}
       </div>
+      {adjustDialog}
     </>
   );
 }
