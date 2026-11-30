@@ -1,17 +1,37 @@
 'use client';
-// Partnerships: a database of companies and sponsor contacts. The Chairman, the
+// Partnerships: a database of sponsors and their contacts. The Chairman, the
 // Operations Curator and the Partnerships Executive see everything; Partnerships
-// Associates add companies and see only the ones they added.
-import { Download, Plus, Search, Trash2 } from 'lucide-react';
+// Associates add sponsors and see only the ones they added.
+import { Download, Mail, MessageCircle, Phone, Plus, Search, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PageTitle } from '@/components/Brand';
 import { downloadCsv } from '@/components/portal/FinanceBits';
 import { usePortal } from '@/components/portal/PortalContext';
 import { useToast } from '@/components/Toast';
-import { Button, Chip, EmptyState, Modal, Select, Skeleton, TextArea, TextInput } from '@/components/ui';
+import { Button, Check2, EmptyState, Modal, Select, Skeleton, TextArea, TextInput } from '@/components/ui';
 import { INDUSTRIES, partnershipsApi, type PartnerLead, type PartnerLeadInput } from '@/lib/api/partnerships';
 import { fmtShortDate } from '@/lib/format';
 import { canUsePartnerships, leadsPartnerships } from '@/lib/roles';
+
+const PAGE = 60;
+// "Student discount offered: 20%" in the notes → "20%".
+const discountOf = (r: PartnerLead) => r.notes?.match(/Student discount offered:\s*([^\n]+)/i)?.[1].trim() ?? null;
+const telOf = (p: string | null) => (p && /\d{7,}/.test(p.replace(/\D/g, '')) ? p.replace(/[^\d+]/g, '') : null);
+// WhatsApp wants the international number: Egyptian 01… → 201…
+const waOf = (p: string | null) => { const t = telOf(p); if (!t) return null; const d = t.replace(/\D/g, ''); return d.startsWith('0') ? '2' + d : d; };
+
+function QuickActions({ r }: { r: PartnerLead }) {
+  const tel = telOf(r.phone), wa = waOf(r.phone);
+  const stop = (e: React.MouseEvent) => e.stopPropagation();
+  const cls = 'tx-iconbtn';
+  return (
+    <span className="flex items-center gap-s1" onClick={stop}>
+      {tel && <a className={cls} href={`tel:${tel}`} aria-label={`Call ${r.company}`} title="Call"><Phone size={16} /></a>}
+      {wa && <a className={cls} href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${r.company}`} title="WhatsApp"><MessageCircle size={16} /></a>}
+      {r.email && <a className={cls} href={`mailto:${r.email}`} aria-label={`Email ${r.company}`} title="Email"><Mail size={16} /></a>}
+    </span>
+  );
+}
 
 export default function PartnershipsPage() {
   const { me, memberName } = usePortal();
@@ -21,50 +41,120 @@ export default function PartnershipsPage() {
   const [q, setQ] = useState('');
   const [industry, setIndustry] = useState('');
   const [by, setBy] = useState('');
+  const [onlyDiscount, setOnlyDiscount] = useState(false);
+  const [sort, setSort] = useState<'az' | 'new'>('az');
+  const [limit, setLimit] = useState(PAGE);
   const [editing, setEditing] = useState<PartnerLead | 'new' | null>(null);
   const load = useCallback(() => partnershipsApi.list().then(setRows).catch((e) => { setRows([]); toast('bad', 'Couldn’t load.', (e as Error).message); }), [toast]);
   useEffect(() => { if (canUsePartnerships(me)) load(); }, [load, me]);
+  useEffect(() => { setLimit(PAGE); }, [q, industry, by, onlyDiscount, sort]);
 
   const who = (id: string | null) => (!id ? 'Former member' : id === me.id || id === 'me' ? 'You' : memberName(id));
-  const adders = useMemo(() => [...new Set((rows ?? []).map((r) => r.created_by ?? ''))], [rows]);
-  const shown = useMemo(() => (rows ?? []).filter((r) => (!industry || r.industry === industry) && (!by || (r.created_by ?? '') === by)
-    && (!q.trim() || [r.company, r.contact_name, r.email, r.phone, r.industry, r.notes].some((v) => v?.toLowerCase().includes(q.trim().toLowerCase())))), [rows, q, industry, by]);
+  const all = rows ?? [];
+  const adders = useMemo(() => [...new Set(all.map((r) => r.created_by ?? ''))], [all]);
+  const counts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of all) m.set(r.industry ?? 'Other', (m.get(r.industry ?? 'Other') ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }, [all]);
+  const nDiscount = useMemo(() => all.filter((r) => discountOf(r)).length, [all]);
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const list = all.filter((r) => (!industry || (r.industry ?? 'Other') === industry) && (!by || (r.created_by ?? '') === by) && (!onlyDiscount || discountOf(r))
+      && (!needle || [r.company, r.contact_name, r.email, r.phone, r.industry, r.notes].some((v) => v?.toLowerCase().includes(needle))));
+    return sort === 'az' ? [...list].sort((a, b) => a.company.localeCompare(b.company, undefined, { sensitivity: 'base' })) : list;
+  }, [all, q, industry, by, onlyDiscount, sort]);
 
   if (!canUsePartnerships(me)) return <EmptyState title="Partnerships team only">The Chairman, the Operations Curator and the Partnerships team use this space.</EmptyState>;
 
-  const exportCsv = () => downloadCsv('partnerships', ['Sponsor', 'Industry', 'Contact', 'Role', 'Phone', 'Email', 'Links', 'Notes', 'Added by', 'Added'],
-    shown.map((r) => [r.company, r.industry, r.contact_name, r.contact_role, r.phone, r.email, r.links, r.notes, who(r.created_by), r.created_at.slice(0, 10)]));
+  const exportCsv = () => downloadCsv('sponsors', ['Sponsor', 'Industry', 'Contact', 'Role', 'Phone', 'Email', 'Student discount', 'Links', 'Notes', 'Added by', 'Added'],
+    shown.map((r) => [r.company, r.industry, r.contact_name, r.contact_role, r.phone, r.email, discountOf(r), r.links, r.notes, who(r.created_by), r.created_at.slice(0, 10)]));
+  const page = shown.slice(0, limit);
+  const contactLine = (r: PartnerLead) => [r.contact_name && (r.contact_role ? `${r.contact_name} · ${r.contact_role}` : r.contact_name)].filter(Boolean).join('');
+  const chip = (label: string, n: number, value: string) => (
+    <button key={label} type="button" onClick={() => setIndustry(value)} aria-pressed={industry === value}
+      className={`shrink-0 inline-flex items-center gap-s2 h-[34px] px-s3 rounded-full border text-body-sm cursor-pointer whitespace-nowrap ${industry === value ? 'bg-[var(--ink)] text-[var(--surface-1)] border-[var(--ink)]' : 'bg-transparent text-ink-2 border-[var(--line-strong,var(--line))] hover:border-[var(--ink-3)]'}`}>
+      {label}<span className={`text-caption ${industry === value ? 'opacity-70' : 'text-ink-3'}`}>{n}</span>
+    </button>
+  );
 
   return (
     <>
       <PageTitle label="Partnerships" title={lead ? 'Sponsors database' : 'My sponsors'} />
       {!lead && <p className="text-body text-ink-2 mb-s5 max-w-[640px]">Add the sponsors you reach out to. You see the ones you added; your Executive and Curator see everyone’s.</p>}
-      <div className="grid gap-s4">
+      <div className="grid gap-s4 min-w-0">
+        {rows && rows.length > 0 && (
+          <div className="grid grid-cols-3 gap-s2 max-w-[560px]">
+            {[[String(all.length), 'Sponsors'], [String(nDiscount), 'Offer a discount'], [String(counts.length), 'Industries']].map(([n, l]) => (
+              <div key={l} className="tx-card grid gap-[2px]" style={{ padding: '12px 14px' }}><span className="text-[24px] leading-[28px] font-bold">{n}</span><span className="text-caption text-ink-3">{l}</span></div>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap items-end gap-s3">
           <Button onClick={() => setEditing('new')}><Plus aria-hidden="true" />Add sponsor</Button>
-          <div className="min-w-[220px] flex-1 max-w-[360px] relative"><TextInput label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Sponsor, contact, phone…" /><Search size={16} className="absolute right-[14px] bottom-[14px] text-ink-3" aria-hidden="true" /></div>
-          <div className="min-w-[200px]"><Select label="Industry" value={industry} onChange={(e) => setIndustry(e.target.value)}>
-            <option value="">All industries</option>{INDUSTRIES.map((g) => <option key={g} value={g}>{g} ({(rows ?? []).filter((r) => r.industry === g).length})</option>)}
-          </Select></div>
-          {lead && adders.length > 1 && <div className="min-w-[180px]"><Select label="Added by" value={by} onChange={(e) => setBy(e.target.value)}>
+          <div className="min-w-[220px] flex-1 max-w-[420px] relative"><TextInput label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Sponsor, contact, phone, notes…" /><Search size={16} className="absolute right-[14px] bottom-[14px] text-ink-3" aria-hidden="true" /></div>
+          <div className="min-w-[150px]"><Select label="Sort" value={sort} onChange={(e) => setSort(e.target.value as 'az' | 'new')}><option value="az">A–Z</option><option value="new">Newest first</option></Select></div>
+          {lead && adders.length > 1 && <div className="min-w-[170px]"><Select label="Added by" value={by} onChange={(e) => setBy(e.target.value)}>
             <option value="">Everyone</option>{adders.map((id) => <option key={id} value={id}>{who(id || null)}</option>)}
           </Select></div>}
-          {lead && !!shown.length && <Button variant="secondary" small onClick={exportCsv}><Download size={16} aria-hidden="true" />CSV</Button>}
         </div>
+        {counts.length > 1 && (
+          <div className="flex gap-s2 overflow-x-auto pb-s1 -mx-s4 px-s4 md:mx-0 md:px-0 md:flex-wrap" role="group" aria-label="Industry">
+            {chip('All', all.length, '')}
+            {counts.map(([g, n]) => chip(g, n, g))}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-s3">
+          <Check2 label={`Offers a student discount (${nDiscount})`} checked={onlyDiscount} onChange={(e) => setOnlyDiscount(e.target.checked)} />
+          <span className="flex items-center gap-s3">
+            <span className="text-caption text-ink-3">{shown.length === all.length ? `${all.length} sponsors` : `${shown.length} of ${all.length}`}</span>
+            {lead && !!shown.length && <Button variant="secondary" small onClick={exportCsv}><Download size={16} aria-hidden="true" />CSV</Button>}
+          </span>
+        </div>
+
         {rows === null ? <Skeleton h={220} /> : !shown.length ? (
           <EmptyState title={rows.length ? 'No one matches.' : 'No sponsors yet.'}>{rows.length ? 'Try another search or filter.' : 'Add the first sponsor you’re talking to.'}</EmptyState>
         ) : (
-          <ul className="grid gap-s2">
-            {shown.map((r) => (
-              <li key={r.id}>
-                <button type="button" className="tx-card w-full text-left grid gap-s2 cursor-pointer" style={{ padding: '14px 16px' }} onClick={() => setEditing(r)}>
-                  <span className="flex flex-wrap items-center gap-s2"><span className="font-semibold">{r.company}</span>{r.industry && <Chip kind="soft">{r.industry}</Chip>}</span>
-                  {(r.contact_name || r.phone || r.email) && <span className="text-body-sm text-ink-2">{[r.contact_name && (r.contact_role ? `${r.contact_name} (${r.contact_role})` : r.contact_name), r.phone, r.email].filter(Boolean).join(' · ')}</span>}
-                  <span className="text-caption text-ink-3">{[lead ? `Added by ${who(r.created_by)}` : null, fmtShortDate(r.created_at)].filter(Boolean).join(' · ')}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <>
+            {/* Desktop: a compact table */}
+            <div className="hidden lg:block tx-card overflow-x-auto" style={{ padding: 0 }}>
+              <table className="tx-table">
+                <thead><tr><th>Sponsor</th><th>Industry</th><th>Contact</th><th>Phone</th><th>Discount</th>{lead && <th>Added by</th>}<th aria-label="Actions" /></tr></thead>
+                <tbody>
+                  {page.map((r) => (
+                    <tr key={r.id} className="cursor-pointer hover:bg-[var(--surface-2)]" onClick={() => setEditing(r)}>
+                      <td className="font-semibold text-[var(--ink)]">{r.company}</td>
+                      <td className="text-caption">{r.industry ?? '—'}</td>
+                      <td>{contactLine(r) || <span className="text-ink-3">—</span>}</td>
+                      <td className="whitespace-nowrap tabular-nums">{r.phone ?? (r.email ? <span className="text-caption">{r.email}</span> : '—')}</td>
+                      <td>{discountOf(r) ? <span className="tx-chip tx-chip--ok">{discountOf(r)}</span> : <span className="text-ink-3">—</span>}</td>
+                      {lead && <td className="text-caption">{who(r.created_by)}</td>}
+                      <td><QuickActions r={r} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {/* Phone: cards */}
+            <ul className="grid gap-s2 lg:hidden">
+              {page.map((r) => (
+                <li key={r.id} className="tx-card grid gap-s2" style={{ padding: '12px 14px' }} onClick={() => setEditing(r)}>
+                  <span className="flex items-start justify-between gap-s2">
+                    <span className="grid gap-[2px] min-w-0">
+                      <span className="font-semibold">{r.company}</span>
+                      <span className="text-caption text-ink-3">{[r.industry, lead ? `by ${who(r.created_by)}` : fmtShortDate(r.created_at)].filter(Boolean).join(' · ')}</span>
+                    </span>
+                    {discountOf(r) && <span className="tx-chip tx-chip--ok shrink-0">{discountOf(r)}</span>}
+                  </span>
+                  <span className="flex items-center justify-between gap-s2">
+                    <span className="text-body-sm text-ink-2 min-w-0 truncate">{[contactLine(r), r.phone].filter(Boolean).join(' · ') || r.email || 'No contact yet'}</span>
+                    <QuickActions r={r} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {shown.length > limit && <div className="justify-self-center"><Button variant="secondary" onClick={() => setLimit((n) => n + PAGE)}>Show more ({shown.length - limit} left)</Button></div>}
+          </>
         )}
       </div>
       {editing && <LeadModal row={editing === 'new' ? null : editing} canDelete={lead} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
