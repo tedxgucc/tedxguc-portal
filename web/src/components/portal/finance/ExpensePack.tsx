@@ -14,6 +14,15 @@ import type { Transaction } from '@/lib/types';
 
 const egp = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
+async function addJpg(out: import('pdf-lib').PDFDocument, c: HTMLCanvasElement) {
+  const jpg = await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), 'image/jpeg', 0.88));
+  const im = await out.embedJpg(await jpg.arrayBuffer());
+  const page = out.addPage([595, 842]);
+  const fit = Math.min(515 / im.width, 762 / im.height);
+  const w = im.width * fit, h = im.height * fit;
+  page.drawImage(im, { x: (595 - w) / 2, y: (842 - h) / 2, width: w, height: h });
+}
+
 async function fatoraPages(out: import('pdf-lib').PDFDocument, t: Transaction) {
   const { StandardFonts, rgb } = await import('pdf-lib');
   const note = async (msg: string) => {
@@ -32,9 +41,20 @@ async function fatoraPages(out: import('pdf-lib').PDFDocument, t: Transaction) {
   const head = new Uint8Array(bytes.slice(0, 4));
   const isPdf = type.includes('pdf') || (head[0] === 0x25 && head[1] === 0x50);
   if (isPdf) {
-    const { PDFDocument } = await import('pdf-lib');
-    const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
-    for (const p of await out.copyPages(src, src.getPageIndices())) out.addPage(p);
+    // Draw each page as an image: copying pages of protected invoices (e.g. Amazon) comes out blank.
+    const pdfjs = await import('pdfjs-dist');
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes) }).promise;
+    for (let i = 1; i <= doc.numPages; i++) {
+      const pg = await doc.getPage(i);
+      const vp = pg.getViewport({ scale: 2 });
+      const c = document.createElement('canvas');
+      c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+      await addJpg(out, c);
+    }
     return;
   }
   // Images: draw through a canvas so any format (webp, heic preview…) becomes a JPEG.
@@ -45,12 +65,7 @@ async function fatoraPages(out: import('pdf-lib').PDFDocument, t: Transaction) {
   const scale = Math.min(1, 2000 / Math.max(img.width, img.height));
   c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
   c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
-  const jpg = await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), 'image/jpeg', 0.88));
-  const im = await out.embedJpg(await jpg.arrayBuffer());
-  const page = out.addPage([595, 842]);
-  const fit = Math.min(515 / im.width, 762 / im.height);
-  const w = im.width * fit, h = im.height * fit;
-  page.drawImage(im, { x: (595 - w) / 2, y: (842 - h) / 2, width: w, height: h });
+  await addJpg(out, c);
 }
 
 export function ExpensePack({ txns, onClose }: { txns: Transaction[]; onClose: () => void }) {
