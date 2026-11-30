@@ -225,9 +225,15 @@ function CallModal({ row, onClose, onSaved }: { row: SpeakerCall | null; onClose
       toast('ok', 'Call saved.', visible ? 'It shows on the site between its dates.' : 'Hidden: turn on “Show on the site” when you’re ready.'); onSaved();
     } catch (e) { toast('bad', 'Not saved.', (e as Error).message); } finally { setBusy(false); }
   };
+  const remove = async () => {
+    if (!row || !window.confirm(`Delete “${row.title}”? It disappears from the site. Applicants already in Speakers are kept.`)) return;
+    setBusy(true);
+    try { await talksApi.remove('speaker_calls', row.id); toast('ok', 'Call deleted.'); onSaved(); }
+    catch (e) { toast('bad', 'Not deleted.', (e as Error).message); } finally { setBusy(false); }
+  };
   return (
     <Modal open onClose={onClose} title={row ? 'Edit call' : 'New call for speakers'}
-      actions={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy}>Save</Button></>}>
+      actions={<>{row && <Button variant="danger" onClick={remove} disabled={busy} className="mr-auto"><Trash2 size={16} aria-hidden="true" />Delete</Button>}<Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy}>Save</Button></>}>
       <div className="grid gap-s4">
         <TextInput label="Title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Call for speakers · Spring 2027" />
         <TextArea label="Intro shown on the site (optional)" rows={3} value={intro} onChange={(e) => setIntro(e.target.value)} placeholder="What kind of ideas you’re looking for, the event date, what happens next." />
