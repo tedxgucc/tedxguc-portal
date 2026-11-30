@@ -1,25 +1,21 @@
 'use client';
 // Talks workspace: the speaker database, calls for speakers, other events and
 // contacts. Chairman, Talks Curator and Talks Executives only.
-import { Copy, Download, ExternalLink, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowRight, Copy, Download, ExternalLink, Plus, Search, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PageTitle } from '@/components/Brand';
 import { downloadCsv } from '@/components/portal/FinanceBits';
 import { usePortal } from '@/components/portal/PortalContext';
 import { useToast } from '@/components/Toast';
 import { Button, Check2, Chip, EmptyState, Modal, Segmented, Select, Skeleton, TextArea, TextInput } from '@/components/ui';
-import { api } from '@/lib/api';
 import {
-  isOpen, STANDARD_QUESTIONS, STATUS_LABEL, talksApi,
-  type CallQuestion, type SpeakerCall, type SpeakerSource, type SpeakerStatus, type TalkContact, type TalkEvent, type TalkSpeaker, GENRES } from '@/lib/api/talks';
+  isOpen, STANDARD_QUESTIONS, talksApi,
+  type CallQuestion, type SpeakerCall, type SpeakerSource, type TalkContact, type TalkEvent, type TalkSpeaker, GENRES } from '@/lib/api/talks';
 import { BASE_PATH } from '@/lib/env';
 import { fmtDate, fmtShortDate, fromLocalInput, toLocalInput } from '@/lib/format';
 import { canUseTalks } from '@/lib/roles';
-import type { TxEvent } from '@/lib/types';
 
 type Tab = 'speakers' | 'calls' | 'events' | 'contacts';
-const STATUSES = Object.keys(STATUS_LABEL) as SpeakerStatus[];
-const statusKind = (s: SpeakerStatus) => (s === 'confirmed' || s === 'spoke' ? 'ok' : s === 'declined' ? 'void' : s === 'new' ? 'pending' : 'soft');
 
 export default function TalksPage() {
   const { me } = usePortal();
@@ -48,43 +44,61 @@ function useRows<T>(table: Parameters<typeof talksApi.list>[0]) {
 }
 
 // ---------------------------------------------------------------- Speakers
+// Two lists: Screening (everyone who applies lands here, status "new") and the
+// Speakers database (moved over with one button, or added by the team).
+const inScreening = (r: TalkSpeaker) => r.status === 'new';
+
 function SpeakersTab() {
+  const toast = useToast();
   const { rows, load } = useRows<TalkSpeaker>('talk_speakers');
   const { rows: calls } = useRows<SpeakerCall>('speaker_calls');
+  const [view, setView] = useState<'screening' | 'database'>('screening');
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState<'' | SpeakerStatus>('');
   const [genre, setGenre] = useState('');
   const [editing, setEditing] = useState<TalkSpeaker | 'new' | null>(null);
-  const shown = useMemo(() => (rows ?? []).filter((r) => (!status || r.status === status) && (!genre || r.field === genre)
-    && (!q.trim() || [r.name, r.topic, r.email, r.organization, r.field].some((v) => v?.toLowerCase().includes(q.trim().toLowerCase())))), [rows, q, status, genre]);
-  const counts = useMemo(() => Object.fromEntries(STATUSES.map((s) => [s, (rows ?? []).filter((r) => r.status === s).length])), [rows]);
-  const exportCsv = () => downloadCsv('talks-speakers', ['Name', 'Email', 'Phone', 'Organization', 'Topic', 'Genre', 'Source', 'Status', 'Score', 'Idea', 'Why', 'About TEDx', 'Video', 'Notes', 'Added'],
-    shown.map((r) => [r.name, r.email, r.phone, r.organization, r.topic, r.field, r.source, STATUS_LABEL[r.status], r.score, r.answers.idea ?? '', r.answers.why ?? '', r.answers.tedx ?? '', r.video_url, r.notes, r.created_at.slice(0, 10)]));
+  const [moving, setMoving] = useState<string | null>(null);
+  const list = useMemo(() => (rows ?? []).filter((r) => (view === 'screening') === inScreening(r)), [rows, view]);
+  const shown = useMemo(() => list.filter((r) => (!genre || r.field === genre)
+    && (!q.trim() || [r.name, r.topic, r.email, r.organization, r.field].some((v) => v?.toLowerCase().includes(q.trim().toLowerCase())))), [list, q, genre]);
+  const nScreening = (rows ?? []).filter(inScreening).length;
+  const move = async (r: TalkSpeaker, toDb: boolean) => {
+    setMoving(r.id);
+    try {
+      await talksApi.save<TalkSpeaker>('talk_speakers', { id: r.id, status: toDb ? 'shortlisted' : 'new' });
+      toast('ok', toDb ? `${r.name} is in the speakers database.` : `${r.name} is back in screening.`); load();
+    } catch (e) { toast('bad', 'Not moved.', (e as Error).message); } finally { setMoving(null); }
+  };
+  const exportCsv = () => downloadCsv(view === 'screening' ? 'talks-screening' : 'talks-speakers', ['Name', 'Email', 'Phone', 'Organization', 'Topic', 'Genre', 'Source', 'Idea', 'Why', 'About TEDx', 'Video', 'Links', 'Notes', 'Added'],
+    shown.map((r) => [r.name, r.email, r.phone, r.organization, r.topic, r.field, r.source, r.answers.idea ?? '', r.answers.why ?? '', r.answers.tedx ?? '', r.video_url, r.links, r.notes, r.created_at.slice(0, 10)]));
   return (
     <div className="grid gap-s4">
+      <div className="max-w-[460px]">
+        <Segmented label="List" value={view} onChange={setView} options={[{ value: 'screening', label: `Screening (${nScreening})` }, { value: 'database', label: `Database (${(rows?.length ?? 0) - nScreening})` }]} />
+      </div>
       <div className="flex flex-wrap items-end gap-s3">
-        <Button onClick={() => setEditing('new')}><Plus aria-hidden="true" />Add speaker</Button>
+        {view === 'database' && <Button onClick={() => setEditing('new')}><Plus aria-hidden="true" />Add speaker</Button>}
         <div className="min-w-[220px] flex-1 max-w-[360px] relative"><TextInput label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, topic, email…" /><Search size={16} className="absolute right-[14px] bottom-[14px] text-ink-3" aria-hidden="true" /></div>
-        <div className="min-w-[180px]"><Select label="Status" value={status} onChange={(e) => setStatus(e.target.value as SpeakerStatus | '')}>
-          <option value="">All ({rows?.length ?? 0})</option>{STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]} ({counts[s] ?? 0})</option>)}
-        </Select></div>
         <div className="min-w-[200px]"><Select label="Genre" value={genre} onChange={(e) => setGenre(e.target.value)}>
-          <option value="">All genres</option>{GENRES.map((g) => <option key={g} value={g}>{g} ({(rows ?? []).filter((r) => r.field === g).length})</option>)}
+          <option value="">All genres</option>{GENRES.map((g) => <option key={g} value={g}>{g} ({list.filter((r) => r.field === g).length})</option>)}
         </Select></div>
         {!!shown.length && <Button variant="secondary" small onClick={exportCsv}><Download size={16} aria-hidden="true" />CSV</Button>}
       </div>
-      {rows === null ? <Skeleton h={220} /> : !shown.length ? <EmptyState title={rows.length ? 'No speakers match.' : 'No speakers yet.'}>{rows.length ? 'Try another search or status.' : 'Add speakers you find, or open a call for speakers and applications land here.'}</EmptyState> : (
+      {rows === null ? <Skeleton h={220} /> : !shown.length ? (
+        <EmptyState title={list.length ? 'No one matches.' : view === 'screening' ? 'No one to screen.' : 'The database is empty.'}>
+          {list.length ? 'Try another search or genre.' : view === 'screening' ? 'Applications from your call for speakers land here.' : 'Move people over from Screening, or add a speaker you found.'}
+        </EmptyState>
+      ) : (
         <ul className="grid gap-s2">
           {shown.map((r) => (
-            <li key={r.id}>
-              <button type="button" className="tx-card w-full text-left grid gap-s2 cursor-pointer" style={{ padding: '14px 16px' }} onClick={() => setEditing(r)}>
-                <span className="flex flex-wrap items-center justify-between gap-s2">
-                  <span className="font-semibold">{r.name}</span>
-                  <span className="flex flex-wrap gap-s1">{r.field && <Chip kind="soft">{r.field}</Chip>}<Chip kind={statusKind(r.status)}>{STATUS_LABEL[r.status]}</Chip>{r.published_speaker_id && <Chip kind="ok">On the site</Chip>}</span>
-                </span>
+            <li key={r.id} className="tx-card grid gap-s3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" style={{ padding: '14px 16px' }}>
+              <button type="button" className="text-left grid gap-s2 cursor-pointer bg-transparent border-0 p-0 min-w-0" onClick={() => setEditing(r)}>
+                <span className="flex flex-wrap items-center gap-s2"><span className="font-semibold">{r.name}</span>{r.field && <Chip kind="soft">{r.field}</Chip>}</span>
                 <span className="text-body-sm text-ink-2">{r.topic ?? 'No topic yet'}</span>
-                <span className="text-caption text-ink-3">{[r.source === 'applied' ? `Applied${r.call_id ? ` · ${calls?.find((c) => c.id === r.call_id)?.title ?? 'a call'}` : ''}` : r.source === 'referred' ? 'Referred' : 'Scouted', r.organization, r.score != null ? `Score ${r.score}/5` : null, fmtShortDate(r.created_at)].filter(Boolean).join(' · ')}</span>
+                <span className="text-caption text-ink-3">{[r.source === 'applied' ? `Applied${r.call_id ? ` · ${calls?.find((c) => c.id === r.call_id)?.title ?? 'a call'}` : ''}` : r.source === 'referred' ? 'Referred' : 'Scouted', r.organization, fmtShortDate(r.created_at)].filter(Boolean).join(' · ')}</span>
               </button>
+              {view === 'screening'
+                ? <Button small onClick={() => move(r, true)} loading={moving === r.id}><ArrowRight size={16} aria-hidden="true" />Move to database</Button>
+                : r.source === 'applied' && <Button small variant="ghost" onClick={() => move(r, false)} loading={moving === r.id}>Back to screening</Button>}
             </li>
           ))}
         </ul>
@@ -96,11 +110,9 @@ function SpeakersTab() {
 
 function SpeakerModal({ row, calls, onClose, onSaved }: { row: TalkSpeaker | null; calls: SpeakerCall[]; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
-  const [f, setF] = useState<Partial<TalkSpeaker>>(row ?? { source: 'scouted', status: 'new', answers: {} });
-  const [events, setEvents] = useState<TxEvent[]>([]);
-  const [eventId, setEventId] = useState(row?.event_id ?? '');
-  const [busy, setBusy] = useState<'save' | 'pub' | 'del' | null>(null);
-  useEffect(() => { api.listEvents('all').then(setEvents).catch(() => {}); }, []);
+  // Speakers the team adds go straight into the database.
+  const [f, setF] = useState<Partial<TalkSpeaker>>(row ?? { source: 'scouted', status: 'shortlisted', answers: {} });
+  const [busy, setBusy] = useState<'save' | 'del' | null>(null);
   const set = (k: keyof TalkSpeaker) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const call = calls.find((c) => c.id === row?.call_id);
   const questions = [...STANDARD_QUESTIONS, ...(call?.questions ?? [])];
@@ -109,23 +121,16 @@ function SpeakerModal({ row, calls, onClose, onSaved }: { row: TalkSpeaker | nul
     if (!f.name?.trim()) { toast('bad', 'Add a name.'); return; }
     setBusy('save');
     try {
-      const score = f.score === null || f.score === undefined || String(f.score) === '' ? null : Math.max(0, Math.min(5, Number(f.score)));
       await talksApi.save<TalkSpeaker>('talk_speakers', {
         id: row?.id, name: f.name.trim(), email: f.email?.trim().toLowerCase() || null, phone: f.phone?.trim() || null, organization: f.organization?.trim() || null,
-        topic: f.topic?.trim() || null, field: f.field?.trim() || null, links: f.links?.trim() || null, bio: f.bio?.trim() || null, photo_url: f.photo_url?.trim() || null,
-        video_url: f.video_url?.trim() || null, source: f.source, status: f.status, score, notes: f.notes?.trim() || null,
+        topic: f.topic?.trim() || null, field: f.field?.trim() || null, links: f.links?.trim() || null,
+        video_url: f.video_url?.trim() || null, source: f.source, status: f.status, notes: f.notes?.trim() || null,
       });
       toast('ok', row ? 'Saved.' : 'Speaker added.'); onSaved();
     } catch (e) { toast('bad', 'Not saved.', (e as Error).message); } finally { setBusy(null); }
   };
-  const publish = async () => {
-    if (!row || !eventId) { toast('bad', 'Pick the event first.'); return; }
-    setBusy('pub');
-    try { await talksApi.publish(row.id, eventId); toast('ok', 'On the site.', 'Their speaker card shows on the event page. Add a photo and bio here to complete it.'); onSaved(); }
-    catch (e) { toast('bad', 'Not published.', (e as Error).message); } finally { setBusy(null); }
-  };
   const remove = async () => {
-    if (!row || !confirm(`Delete ${row.name} from the speaker database? This can't be undone.`)) return;
+    if (!row || !confirm(`Delete ${row.name}? This can’t be undone.`)) return;
     setBusy('del');
     try { await talksApi.remove('talk_speakers', row.id); toast('ok', 'Deleted.'); onSaved(); }
     catch (e) { toast('bad', 'Not deleted.', (e as Error).message); } finally { setBusy(null); }
@@ -145,11 +150,9 @@ function SpeakerModal({ row, calls, onClose, onSaved }: { row: TalkSpeaker | nul
             <option value="">Not set</option>{GENRES.map((g) => <option key={g} value={g}>{g}</option>)}
             {f.field && !GENRES.includes(f.field) && <option value={f.field}>{f.field}</option>}
           </Select>
-          <Select label="Status" value={f.status} onChange={set('status')}>{STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</Select>
           <Select label="Source" value={f.source} onChange={set('source')}>
             {(['applied', 'referred', 'scouted'] as SpeakerSource[]).map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
           </Select>
-          <TextInput label="Score (0–5)" type="number" min={0} max={5} step={0.5} value={f.score ?? ''} onChange={set('score')} />
           <TextInput label="Links (LinkedIn, Instagram…)" value={f.links ?? ''} onChange={set('links')} />
         </div>
         <TextInput label="Video link (Google Drive)" value={f.video_url ?? ''} onChange={set('video_url')} placeholder="https://drive.google.com/…" />
@@ -161,20 +164,6 @@ function SpeakerModal({ row, calls, onClose, onSaved }: { row: TalkSpeaker | nul
           </div>
         )}
         <TextArea label="Team notes" rows={3} value={f.notes ?? ''} onChange={set('notes')} />
-        <details>
-          <summary className="cursor-pointer font-semibold text-body-sm">Public profile (for the site)</summary>
-          <div className="grid gap-s4 mt-s3">
-            <TextArea label="Short bio" rows={3} value={f.bio ?? ''} onChange={set('bio')} />
-            <TextInput label="Photo link" value={f.photo_url ?? ''} onChange={set('photo_url')} placeholder="https://…" />
-            {row && <div className="grid gap-s3 sm:grid-cols-[minmax(0,1fr)_auto] items-end">
-              <Select label="Show on this event's page" value={eventId} onChange={(e) => setEventId(e.target.value)}>
-                <option value="">Choose an event</option>{events.map((e) => <option key={e.id} value={e.id}>{e.title} · {fmtDate(e.starts_at)}</option>)}
-              </Select>
-              <Button variant="secondary" onClick={publish} loading={busy === 'pub'}>{row.published_speaker_id ? 'Update on site' : 'Publish to site'}</Button>
-            </div>}
-            {row && <p className="text-caption text-ink-3">Save first if you changed the bio or photo, then publish.</p>}
-          </div>
-        </details>
       </div>
     </Modal>
   );
