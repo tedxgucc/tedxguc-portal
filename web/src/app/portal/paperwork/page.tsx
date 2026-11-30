@@ -1,13 +1,13 @@
 'use client';
 // SAO paperwork: pick a form, fill it in, download a PDF to print and sign by hand.
-import { ArrowLeft, Download, FileText, Sparkles } from 'lucide-react';
+import { ArrowLeft, Download, FileText, Mail, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { PageTitle, SectionHeading } from '@/components/Brand';
 import { usePortal } from '@/components/portal/PortalContext';
 import { useToast } from '@/components/Toast';
-import { Button, Check2, TextArea, TextInput } from '@/components/ui';
+import { Button, Check2, Modal, TextArea, TextInput } from '@/components/ui';
 import { BASE_PATH } from '@/lib/env';
-import { draftMemo } from '@/lib/api/phase2b';
+import { draftMemo, sendBoardEmail } from '@/lib/api/phase2b';
 import { SAO_ADVISOR, SAO_FORMS, SAO_OFFICE, SERVICE_GROUPS, type SaoForm } from '@/lib/sao-forms';
 
 const CATS = ['Events', 'Sponsorship', 'Finance'] as const;
@@ -19,7 +19,10 @@ export default function PaperworkPage() {
   return form ? <FillForm form={form} onBack={() => setForm(null)} /> : (
     <>
       <PageTitle label="Paperwork" title="SAO forms" />
-      <p className="text-body text-ink-2 mb-s6 max-w-[640px]">Fill in an SAO form here and download it as a PDF, ready to print and sign.</p>
+      <div className="flex flex-wrap items-center gap-s3 mb-s6">
+        <p className="text-body text-ink-2 max-w-[640px] flex-1 min-w-[240px]">Fill in an SAO form here and download it as a PDF, ready to print and sign. Or write an email to the SAO or anyone else.</p>
+        <WriteEmail />
+      </div>
       <div className="grid gap-s7">
         {CATS.map((c) => (
           <section key={c} className="grid gap-s4">
@@ -130,6 +133,41 @@ function FillForm({ form, onBack }: { form: SaoForm; onBack: () => void }) {
             <ul className="grid gap-s2 text-body-sm text-ink-2 list-disc pl-s5">{form.attachments.map((r) => <li key={r}>{r}</li>)}</ul></> : null}
         </aside>
       </div>
+    </>
+  );
+}
+
+function WriteEmail() {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [m, setM] = useState({ to: '', subject: '', message: '', ccMe: true });
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    const to = m.to.split(/[\s,;]+/).filter(Boolean);
+    if (!to.length || to.length > 5 || !to.every((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) { setErr('Enter up to 5 valid email addresses, separated by commas.'); return; }
+    if (!m.subject.trim() || !m.message.trim()) { setErr('Write a subject and a message.'); return; }
+    setBusy(true); setErr('');
+    try {
+      const n = await sendBoardEmail({ to, ccMe: m.ccMe, subject: m.subject.trim(), message: m.message.trim() });
+      setOpen(false); setM({ to: '', subject: '', message: '', ccMe: m.ccMe });
+      toast('ok', 'Email sent.', `Sent to ${n} ${n === 1 ? 'address' : 'addresses'}.`);
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <Button variant="secondary" onClick={() => { setErr(''); setOpen(true); }}><Mail aria-hidden="true" />Write an email</Button>
+      <Modal open={open} onClose={() => !busy && setOpen(false)} title="Write an email"
+        actions={<><Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>Cancel</Button><Button onClick={send} loading={busy}><Mail aria-hidden="true" />Send</Button></>}>
+        <div className="grid gap-s4">
+          <TextInput label="To" type="email" placeholder="name@guc.edu.eg" value={m.to} onChange={(e) => setM((x) => ({ ...x, to: e.target.value }))} help="Up to 5 addresses, separated by commas." autoFocus />
+          <TextInput label="Subject" value={m.subject} onChange={(e) => setM((x) => ({ ...x, subject: e.target.value }))} />
+          <TextArea label="Message" rows={8} value={m.message} onChange={(e) => setM((x) => ({ ...x, message: e.target.value }))} placeholder="Dear Student Activities Office, ..." />
+          <Check2 label="Send me a copy" checked={m.ccMe} onChange={(e) => setM((x) => ({ ...x, ccMe: e.target.checked }))} />
+          <p className="text-caption text-ink-3">Sent in the TEDxGUC email design from no-reply@tedxguc.org. Replies go to your email.</p>
+          {err && <p className="text-bad" role="alert">{err}</p>}
+        </div>
+      </Modal>
     </>
   );
 }

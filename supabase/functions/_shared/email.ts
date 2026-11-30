@@ -153,3 +153,11 @@ export async function sendNotice(to: string, subject: string, n: { kicker: strin
   const mail = layout({ kicker: n.kicker, title: n.title, intro: n.paragraphs, code: n.code, button: n.button, after: n.after });
   await send(to, subject, mail.html, mail.text);
 }
+
+// Paperwork: a board member writes an email from the portal.
+// It comes from no-reply@ and replies go to the member who sent it.
+export async function sendBoardEmail(to: string[], cc: string[], replyTo: string, p: { subject: string; sender: string; message: string }) {
+  const paragraphs = p.message.split(/\n{2,}/).map((x) => x.replace(/\n/g, ' ').trim()).filter(Boolean);
+  const mail = layout({ kicker: 'TEDxGUC', title: p.subject, intro: paragraphs, after: [`Sent by ${p.sender} from TEDxGUC. Reply to this email to reach them.`] });
+  for (const addr of [...to, ...cc]) await send(addr, p.subject, mail.html, mail.text, [], { replyTo });
+}

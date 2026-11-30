@@ -343,3 +343,9 @@ export async function draftMemo(input: { requestedBy: string; advisor: string; a
   }
   return (await invoke<{ body: string }>('staff-actions', { action: 'draft_memo', ...input })).body;
 }
+
+// Paperwork: a board member emails someone from the portal (staff-actions send_email).
+export async function sendBoardEmail(input: { to: string[]; ccMe: boolean; subject: string; message: string }): Promise<number> {
+  if (DEMO) { await new Promise((r) => setTimeout(r, 600)); return input.to.length + (input.ccMe ? 1 : 0); }
+  return (await invoke<{ sent: number }>('staff-actions', { action: 'send_email', to: input.to, cc_me: input.ccMe, subject: input.subject, message: input.message })).sent;
+}

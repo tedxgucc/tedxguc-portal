@@ -9,10 +9,11 @@
 //   POST { action: 'accept_application', application_id, team_id? }
 //   POST { action: 'decide_order', order_id, approve, reason? }
 //   POST { action: 'mark_cash_paid', order_id }
+//   POST { action: 'send_email', to[], cc_me, subject, message }  (board)
 import { admin, asUser } from '../_shared/clients.ts';
 import { fromDbError, handle, HttpError, json } from '../_shared/http.ts';
 import {
-  sendApplicationNotice, sendNotice, sendOrderConfirmed, sendOrderRejected, sendTicket,
+  sendApplicationNotice, sendNotice, sendBoardEmail, sendOrderConfirmed, sendOrderRejected, sendTicket,
 } from '../_shared/email.ts';
 import { accountCode, passwordCode } from '../_shared/auth-links.ts';
 import type { ApplicationNotice } from '../_shared/templates.ts';
@@ -153,6 +154,9 @@ Deno.serve(handle(async (req) => {
       return json(await draftMemo(body));
     }
 
+    case 'send_email':
+      return json({ ok: true, ...(await sendEmailAction(db, auth.user.id, auth.user.email ?? '', body)) });
+
     default:
       throw new HttpError(400, 'unknown_action');
   }
@@ -193,3 +197,18 @@ async function draftMemo(input: Record<string, unknown>) {
   return { body: text };
 }
 
+
+// Paperwork: a board member emails someone from the portal. Board only.
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+async function sendEmailAction(db: Db, uid: string, myEmail: string, body: Record<string, unknown>) {
+  const { data: me } = await db.from('org_chart').select('name, role').eq('user_id', uid).eq('status', 'active').limit(1).maybeSingle();
+  if (!me || !['chairman', 'curator', 'executive'].includes(me.role)) throw new HttpError(403, 'forbidden', 'Only the board can send emails.');
+  const to = (Array.isArray(body.to) ? body.to : []).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
+  if (!to.length || to.length > 5 || !to.every((x) => EMAIL_RE.test(x))) throw new HttpError(400, 'invalid_email', 'Enter up to 5 valid email addresses.');
+  const subject = String(body.subject ?? '').trim().slice(0, 150);
+  const message = String(body.message ?? '').trim().slice(0, 5000);
+  if (!subject || !message) throw new HttpError(400, 'missing_fields', 'Write a subject and a message.');
+  const cc = body.cc_me && myEmail && !to.includes(myEmail.toLowerCase()) ? [myEmail] : [];
+  await sendBoardEmail(to, cc, myEmail, { subject, sender: me.name, message });
+  return { sent: to.length + cc.length };
+}
