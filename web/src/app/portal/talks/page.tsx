@@ -11,8 +11,7 @@ import { Button, Check2, Chip, EmptyState, Modal, Segmented, Select, Skeleton, T
 import { api } from '@/lib/api';
 import {
   isOpen, STANDARD_QUESTIONS, STATUS_LABEL, talksApi,
-  type CallQuestion, type SpeakerCall, type SpeakerSource, type SpeakerStatus, type TalkContact, type TalkEvent, type TalkSpeaker,
-} from '@/lib/api/talks';
+  type CallQuestion, type SpeakerCall, type SpeakerSource, type SpeakerStatus, type TalkContact, type TalkEvent, type TalkSpeaker, GENRES } from '@/lib/api/talks';
 import { BASE_PATH } from '@/lib/env';
 import { fmtDate, fmtShortDate, fromLocalInput, toLocalInput } from '@/lib/format';
 import { canUseTalks } from '@/lib/roles';
@@ -54,11 +53,12 @@ function SpeakersTab() {
   const { rows: calls } = useRows<SpeakerCall>('speaker_calls');
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<'' | SpeakerStatus>('');
+  const [genre, setGenre] = useState('');
   const [editing, setEditing] = useState<TalkSpeaker | 'new' | null>(null);
-  const shown = useMemo(() => (rows ?? []).filter((r) => (!status || r.status === status)
-    && (!q.trim() || [r.name, r.topic, r.email, r.organization, r.field].some((v) => v?.toLowerCase().includes(q.trim().toLowerCase())))), [rows, q, status]);
+  const shown = useMemo(() => (rows ?? []).filter((r) => (!status || r.status === status) && (!genre || r.field === genre)
+    && (!q.trim() || [r.name, r.topic, r.email, r.organization, r.field].some((v) => v?.toLowerCase().includes(q.trim().toLowerCase())))), [rows, q, status, genre]);
   const counts = useMemo(() => Object.fromEntries(STATUSES.map((s) => [s, (rows ?? []).filter((r) => r.status === s).length])), [rows]);
-  const exportCsv = () => downloadCsv('talks-speakers', ['Name', 'Email', 'Phone', 'Organization', 'Topic', 'Field', 'Source', 'Status', 'Score', 'Idea', 'Why', 'About TEDx', 'Video', 'Notes', 'Added'],
+  const exportCsv = () => downloadCsv('talks-speakers', ['Name', 'Email', 'Phone', 'Organization', 'Topic', 'Genre', 'Source', 'Status', 'Score', 'Idea', 'Why', 'About TEDx', 'Video', 'Notes', 'Added'],
     shown.map((r) => [r.name, r.email, r.phone, r.organization, r.topic, r.field, r.source, STATUS_LABEL[r.status], r.score, r.answers.idea ?? '', r.answers.why ?? '', r.answers.tedx ?? '', r.video_url, r.notes, r.created_at.slice(0, 10)]));
   return (
     <div className="grid gap-s4">
@@ -67,6 +67,9 @@ function SpeakersTab() {
         <div className="min-w-[220px] flex-1 max-w-[360px] relative"><TextInput label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, topic, email…" /><Search size={16} className="absolute right-[14px] bottom-[14px] text-ink-3" aria-hidden="true" /></div>
         <div className="min-w-[180px]"><Select label="Status" value={status} onChange={(e) => setStatus(e.target.value as SpeakerStatus | '')}>
           <option value="">All ({rows?.length ?? 0})</option>{STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]} ({counts[s] ?? 0})</option>)}
+        </Select></div>
+        <div className="min-w-[200px]"><Select label="Genre" value={genre} onChange={(e) => setGenre(e.target.value)}>
+          <option value="">All genres</option>{GENRES.map((g) => <option key={g} value={g}>{g} ({(rows ?? []).filter((r) => r.field === g).length})</option>)}
         </Select></div>
         {!!shown.length && <Button variant="secondary" small onClick={exportCsv}><Download size={16} aria-hidden="true" />CSV</Button>}
       </div>
@@ -77,7 +80,7 @@ function SpeakersTab() {
               <button type="button" className="tx-card w-full text-left grid gap-s2 cursor-pointer" style={{ padding: '14px 16px' }} onClick={() => setEditing(r)}>
                 <span className="flex flex-wrap items-center justify-between gap-s2">
                   <span className="font-semibold">{r.name}</span>
-                  <span className="flex flex-wrap gap-s1"><Chip kind={statusKind(r.status)}>{STATUS_LABEL[r.status]}</Chip>{r.published_speaker_id && <Chip kind="ok">On the site</Chip>}</span>
+                  <span className="flex flex-wrap gap-s1">{r.field && <Chip kind="soft">{r.field}</Chip>}<Chip kind={statusKind(r.status)}>{STATUS_LABEL[r.status]}</Chip>{r.published_speaker_id && <Chip kind="ok">On the site</Chip>}</span>
                 </span>
                 <span className="text-body-sm text-ink-2">{r.topic ?? 'No topic yet'}</span>
                 <span className="text-caption text-ink-3">{[r.source === 'applied' ? `Applied${r.call_id ? ` · ${calls?.find((c) => c.id === r.call_id)?.title ?? 'a call'}` : ''}` : r.source === 'referred' ? 'Referred' : 'Scouted', r.organization, r.score != null ? `Score ${r.score}/5` : null, fmtShortDate(r.created_at)].filter(Boolean).join(' · ')}</span>
@@ -138,7 +141,10 @@ function SpeakerModal({ row, calls, onClose, onSaved }: { row: TalkSpeaker | nul
           <TextInput label="Email" type="email" value={f.email ?? ''} onChange={set('email')} />
           <TextInput label="Phone / WhatsApp" type="tel" value={f.phone ?? ''} onChange={set('phone')} />
           <TextInput label="University / work" value={f.organization ?? ''} onChange={set('organization')} />
-          <TextInput label="Field" value={f.field ?? ''} onChange={set('field')} placeholder="Tech, art, health…" />
+          <Select label="Genre" value={f.field ?? ''} onChange={set('field')}>
+            <option value="">Not set</option>{GENRES.map((g) => <option key={g} value={g}>{g}</option>)}
+            {f.field && !GENRES.includes(f.field) && <option value={f.field}>{f.field}</option>}
+          </Select>
           <Select label="Status" value={f.status} onChange={set('status')}>{STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</Select>
           <Select label="Source" value={f.source} onChange={set('source')}>
             {(['applied', 'referred', 'scouted'] as SpeakerSource[]).map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}

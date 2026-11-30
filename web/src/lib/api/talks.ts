@@ -24,6 +24,12 @@ export const STANDARD_QUESTIONS: CallQuestion[] = [
   { id: 'why', label: 'Why are you applying to speak at TEDxGUC?', required: true },
   { id: 'tedx', label: 'What do you know about TEDx?', required: true },
 ];
+// TEDx talk genres (saved in talk_speakers.field).
+export const GENRES = [
+  'Business & Entrepreneurship', 'Arts, Media & Design', 'Engineering & Technology', 'Health & Medicine', 'Science',
+  'Human Sciences & Psychology', 'Education & Learning', 'Environment & Sustainability', 'Society & Culture',
+  'Politics & Global Issues', 'Personal Growth & Wellbeing', 'Sports & Adventure', 'Other',
+];
 export const STATUS_LABEL: Record<SpeakerStatus, string> = { new: 'New', shortlisted: 'Shortlisted', interview: 'Interview', coaching: 'Coaching', confirmed: 'Confirmed', spoke: 'Spoke', declined: 'Declined' };
 export const isOpen = (c: SpeakerCall, now = Date.now()) => c.is_public && Date.parse(c.opens_at) <= now && Date.parse(c.closes_at) >= now;
 
@@ -80,8 +86,8 @@ function store(): Store {
   return (mem = {
     speaker_calls: [call],
     talk_speakers: [
-      { id: 'sp-1', call_id: 'call-1', name: 'Mona Adel', email: 'mona@example.com', phone: '+20 100 000 0001', organization: 'GUC · Architecture', topic: 'Cities that listen', field: 'Design', links: null, bio: null, photo_url: null, video_url: 'https://drive.google.com/file/d/demo/view', source: 'applied', status: 'new', answers: { idea: 'How cities could be designed around how people actually move.', why: 'I want students to see their campus differently.', tedx: 'Independently organized TED-style events under a TED licence.' }, score: null, notes: null, event_id: null, published_speaker_id: null, created_at: day(-1) },
-      { id: 'sp-2', call_id: null, name: 'Dr. Karim Fathy', email: 'karim@example.com', phone: '+20 100 000 0002', organization: 'Cairo University', topic: 'The science of habits', field: 'Psychology', links: 'linkedin.com/in/demo', bio: null, photo_url: null, video_url: null, source: 'scouted', status: 'shortlisted', answers: {}, score: 4.5, notes: 'Met at TEDxCairo.', event_id: null, published_speaker_id: null, created_at: day(-6) },
+      { id: 'sp-1', call_id: 'call-1', name: 'Mona Adel', email: 'mona@example.com', phone: '+20 100 000 0001', organization: 'GUC · Architecture', topic: 'Cities that listen', field: 'Arts, Media & Design', links: null, bio: null, photo_url: null, video_url: 'https://drive.google.com/file/d/demo/view', source: 'applied', status: 'new', answers: { idea: 'How cities could be designed around how people actually move.', why: 'I want students to see their campus differently.', tedx: 'Independently organized TED-style events under a TED licence.' }, score: null, notes: null, event_id: null, published_speaker_id: null, created_at: day(-1) },
+      { id: 'sp-2', call_id: null, name: 'Dr. Karim Fathy', email: 'karim@example.com', phone: '+20 100 000 0002', organization: 'Cairo University', topic: 'The science of habits', field: 'Human Sciences & Psychology', links: 'linkedin.com/in/demo', bio: null, photo_url: null, video_url: null, source: 'scouted', status: 'shortlisted', answers: {}, score: 4.5, notes: 'Met at TEDxCairo.', event_id: null, published_speaker_id: null, created_at: day(-6) },
     ],
     talk_events: [{ id: 'te-1', name: 'TEDxCairo', kind: 'event', starts_on: day(30).slice(0, 10), place: 'Cairo', link: null, contact_name: 'Nadia', contact_phone: null, contact_email: 'nadia@example.com', status: 'contacted', notes: 'Scouting speakers.', created_at: day(-5) }],
     talk_contacts: [{ id: 'tc-1', name: 'Sara Hamdy', role: 'Speaker coach', organization: 'Freelance', phone: '+20 100 000 0003', email: 'sara@example.com', notes: null, last_contacted: day(-10).slice(0, 10), created_at: day(-12) }],
