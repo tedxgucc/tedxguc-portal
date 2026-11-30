@@ -3,7 +3,7 @@
 // Cash out: every entry gets a number (CO-2027-0001), a fatora (flagged if
 // missing) and one-tap paperwork. Cash in: money received in cash (CI-…), no VAT.
 // Cash taken out of the bank shows here as Cash in automatically.
-import { ArrowDownLeft, ArrowUpRight, Ban, FileText } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Ban, Eye, FileText, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { usePortal } from '@/components/portal/PortalContext';
 import { useToast } from '@/components/Toast';
@@ -12,6 +12,7 @@ import { api } from '@/lib/api';
 import { financeApi } from '@/lib/api/phase2';
 import { fmtShortDate } from '@/lib/format';
 import type { ExpenseRequest, PayMethod, Transaction, TxEvent } from '@/lib/types';
+import { ExpensePack } from './ExpensePack';
 import { FatoraChip, FatoraUpload, Money, PaperworkLinks, UploadArea } from '../FinanceBits';
 
 export function CashOutTab() {
@@ -24,18 +25,17 @@ export function CashOutTab() {
   const [receiving, setReceiving] = useState(false);
   const [docs, setDocs] = useState<Record<string, { expense_form_url: string | null; memo_url: string | null }>>({});
   const [voiding, setVoiding] = useState<Transaction | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [pack, setPack] = useState<Transaction[]>([]);
+  const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const viewFatora = async (t: Transaction) => {
+    const url = t.fatora_path ? await financeApi.openFile(t.fatora_path).catch(() => null) : null;
+    if (url) window.open(url, '_blank', 'noopener'); else toast('bad', 'Couldn’t open the fatora.');
+  };
 
   const load = useCallback(() => financeApi.listTransactions().then((x) => setList(x.filter((t) => t.kind === 'cash_out' || t.kind === 'cash_in'))).catch(() => setList([])), []);
   useEffect(() => { load(); }, [load]);
 
-  const paperwork = async (t: Transaction) => {
-    try {
-      const urls = await financeApi.makePaperwork(t.id);
-      setDocs((d) => ({ ...d, [t.id]: urls }));
-      toast('ok', 'Paperwork ready.', `Expense form and memo for ${t.doc_number}. Print and sign.`);
-      load();
-    } catch (e) { toast('bad', 'Couldn’t make the paperwork.', (e as Error).message); }
-  };
 
   const outs = (list ?? []).filter((t) => t.kind === 'cash_out');
   const ins = (list ?? []).filter((t) => t.kind === 'cash_in');
@@ -62,10 +62,13 @@ export function CashOutTab() {
           {shown.map((t) => (
             <li key={t.id} className="tx-card grid gap-s3" style={t.status === 'void' ? { opacity: 0.6 } : undefined}>
               <div className="flex flex-wrap items-start justify-between gap-s2">
+                <div className="flex items-start gap-s3 min-w-0">
+                {t.kind === 'cash_out' && t.status !== 'void' && <input type="checkbox" className="mt-[4px] w-[20px] h-[20px] shrink-0 accent-[var(--red,#e62b1e)] cursor-pointer" aria-label={`Select ${t.doc_number}`} checked={picked.has(t.id)} onChange={() => toggle(t.id)} />}
                 <div className="grid min-w-0">
                   <span className="code text-ink-3">{t.doc_number}</span>
                   <span className="font-semibold">{t.item ?? (t.kind === 'cash_in' ? 'Cash in' : 'Cash out')}</span>
                   <span className="text-caption text-ink-3">{t.supplier ?? 'No supplier'} · {team(t.team_id)?.name ?? 'No team'} · {fmtShortDate(t.occurred_on)}</span>
+                </div>
                 </div>
                 <span className="money"><Money value={t.kind === 'cash_in' ? t.amount_net : -t.amount_net} /></span>
               </div>
@@ -80,7 +83,8 @@ export function CashOutTab() {
               {t.status !== 'void' && t.kind === 'cash_out' && (
                 <div className="flex flex-wrap gap-s2">
                   {!t.fatora_path && <FatoraUpload onFile={async (f) => { await financeApi.attachFatora(t.id, f); load(); }} />}
-                  <Button small variant="secondary" onClick={() => paperwork(t)}><FileText aria-hidden="true" />{t.expense_form_path ? 'Make again' : 'Expense form + memo'}</Button>
+                  {t.fatora_path && <Button small variant="ghost" onClick={() => viewFatora(t)}><Eye aria-hidden="true" />View fatora</Button>}
+                  <Button small variant="secondary" onClick={() => setPack([t])}><FileText aria-hidden="true" />Expense form + memo</Button>
                   <Button small variant="ghost" onClick={() => setVoiding(t)}><Ban aria-hidden="true" />Void</Button>
                 </div>
               )}
@@ -90,6 +94,16 @@ export function CashOutTab() {
         </ul>
       )}
 
+      {picked.size > 0 && (
+        <div className="sticky bottom-s4 z-10 tx-card flex flex-wrap items-center justify-between gap-s3" style={{ padding: '12px 16px', boxShadow: '0 8px 30px rgba(0,0,0,.35)' }}>
+          <span className="text-body-sm"><b>{picked.size}</b> selected · EGP {outs.filter((t) => picked.has(t.id)).reduce((a, t) => a + t.amount_gross, 0).toLocaleString('en-US')}</span>
+          <span className="flex gap-s2">
+            <Button small variant="ghost" onClick={() => setPicked(new Set())}><X aria-hidden="true" />Clear</Button>
+            <Button small onClick={() => setPack(outs.filter((t) => picked.has(t.id)))}><FileText aria-hidden="true" />Create expense form + memo</Button>
+          </span>
+        </div>
+      )}
+      <ExpensePack txns={pack} onClose={() => setPack([])} />
       <NewCashOut open={adding} onClose={() => setAdding(false)} onSaved={(t, urls) => { setAdding(false); if (urls) setDocs((d) => ({ ...d, [t.id]: urls })); load(); }} />
       <NewCashIn open={receiving} onClose={() => setReceiving(false)} onSaved={() => { setReceiving(false); setView('in'); load(); }} />
       <VoidModal txn={voiding} onClose={() => setVoiding(null)} onDone={() => { setVoiding(null); load(); }} />
