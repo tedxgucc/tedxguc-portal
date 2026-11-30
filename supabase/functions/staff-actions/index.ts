@@ -177,15 +177,25 @@ async function draftMemo(input: Record<string, unknown>) {
     current_draft: clip(input.current, 4000),
   };
   const prompt = `Draft the memo body for this expense request:\n${JSON.stringify(details, null, 2)}${details.current_draft ? '\nImprove the current draft rather than starting over.' : ''}`;
-  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent', {
+  // Google sometimes answers 503 "high demand": retry, then fall back to another model.
+  const call = (model: string, thinking: boolean) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: MEMO_SYSTEM }] },
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { maxOutputTokens: 8192, temperature: 0.4, thinkingConfig: { thinkingLevel: 'low' } },
+      generationConfig: { maxOutputTokens: 8192, temperature: 0.4, ...(thinking ? { thinkingConfig: { thinkingLevel: 'low' } } : {}) },
     }),
   });
+  const tries: [string, boolean, number][] = [['gemini-3.8-flash', true, 0], ['gemini-3.8-flash', true, 1500], ['gemini-2.5-flash', false, 0], ['gemini-2.5-flash-lite', false, 1500]];
+  let res: Response | null = null;
+  for (const [model, thinking, wait] of tries) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    res = await call(model, thinking).catch(() => null);
+    if (res && (res.ok || ![429, 500, 502, 503, 504, 404].includes(res.status))) break;
+  }
+  if (!res) throw new HttpError(502, 'ai_error', 'The AI could not be reached. Try again in a minute.');
+  if (res.status === 503) throw new HttpError(503, 'ai_busy', 'The AI is very busy right now. Try again in a minute, or write the memo yourself.');
   if (res.status === 429) throw new HttpError(429, 'ai_busy', 'The AI is busy. Try again in a minute.');
   if (!res.ok) {
     const why = await res.json().then((j) => j?.error?.message).catch(() => '');
