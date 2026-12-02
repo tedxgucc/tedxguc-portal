@@ -13,11 +13,8 @@ export function OrientationNotice() {
   return (
     <section className="home-orient-wrap" aria-label="Announcement">
       <Link href="/orientation" className="home-orient">
-        <span className="home-orient__tag">Announcement</span>
-        <span className="grid gap-[2px]">
-          <span className="home-orient__t">TEDxGUC orientation · {days.map((d) => fmtDate(d)).join(' or ')}</span>
-          <span className="home-orient__s">Meet the club and every team. Open to all GUC students.</span>
-        </span>
+        <span className="home-orient__dot" aria-hidden="true" />
+        <span className="home-orient__t"><b>Orientation</b>{days.map((d) => fmtDate(d)).join(' or ')} · Meet every team</span>
         <span className="home-orient__go">Save my spot<ArrowRight size={16} aria-hidden="true" /></span>
       </Link>
     </section>
