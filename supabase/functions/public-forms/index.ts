@@ -9,8 +9,8 @@
 //   POST { action: 'upload_url', kind: 'cv', cycle_id, turnstile_token } | { action: 'upload_url', kind: 'proof', status_token, ext }
 //   Recruitment (FR-4)
 //   POST { action: 'apply', cycle_id, name, email, phone?, team_ids, answers?, cv_path?, consent: true, turnstile_token }
-//   Orientation (before an associates round; GUC student emails only)
-//   POST { action: 'orientation', day_id, name, guc_id, email, team_ids, consent: true, turnstile_token }
+//   Orientation (before an associates round; any email, GUC ID required)
+//   POST { action: 'orientation', day_id, name, guc_id, email, major, team_ids, consent: true, turnstile_token }
 //   Portal access: email a 6-digit code to choose a new password
 //   POST { action: 'password_reset', email }
 //   Call for speakers
@@ -224,7 +224,7 @@ Deno.serve(handle(async (req) => {
       const teamIds = Array.isArray(body.team_ids) ? body.team_ids.map((t) => str(t, 64)).filter((t) => uuidRe.test(t)) : [];
       const name = str(body.name, 120);
       const { data, error } = await admin.rpc('sign_up_for_orientation', {
-        p_day_id: str(body.day_id, 64), p_name: name, p_guc_id: str(body.guc_id, 20), p_email: email, p_team_ids: teamIds,
+        p_day_id: str(body.day_id, 64), p_name: name, p_guc_id: str(body.guc_id, 20), p_email: email, p_team_ids: teamIds, p_major: str(body.major, 80) || null,
       });
       if (error) throw fromDbError(error);
       const when = new Date(data.starts_at).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });

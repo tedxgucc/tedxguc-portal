@@ -419,3 +419,17 @@ label.orient-team:has(input:focus-visible) { outline: 2px solid #e62b1e; outline
 .public-menu__number { font: 600 11px/1 var(--font-sans); letter-spacing: .14em; min-width: 22px; }
 .public-menu nav a > svg { width: 22px; height: 22px; color: var(--ink-3); }
 .public-menu nav a:hover > svg, .public-menu nav a[aria-current="page"] > svg { color: var(--accent); }
+
+/* Orientation sign-up: a short "what to expect" panel beside the form. */
+.orient-wrap { display: grid; gap: 20px; align-items: start; }
+@media (min-width: 960px) { .orient-wrap { grid-template-columns: 340px minmax(0, 1fr); gap: 28px; } .orient-side { position: sticky; top: 96px; } }
+.orient-form { max-width: none; }
+.orient-side { background: #e62b1e; color: #fff; border-radius: 24px; padding: clamp(22px, 4vw, 32px); display: grid; gap: 14px; }
+.orient-side__k { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
+.orient-side__t { font-size: clamp(24px, 4vw, 32px); font-weight: 800; line-height: 1; text-transform: uppercase; letter-spacing: -.02em; }
+.orient-side__list { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 14px; }
+.orient-side__list li { display: grid; grid-template-columns: 18px 1fr; gap: 12px; align-items: start; font-weight: 600; font-size: 15px; line-height: 1.35; }
+.orient-side__list li svg { margin-top: 2px; }
+.orient-side__list small { display: block; font-weight: 400; font-size: 13px; opacity: .85; margin-top: 2px; }
+.orient-teaminfo { font-size: 14px; color: var(--ink-2, #5f5c58); border-left: 3px solid #e62b1e; padding: 4px 0 4px 12px; }
+.orient-step { margin-bottom: 4px; }

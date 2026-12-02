@@ -1,15 +1,15 @@
 'use client';
 // Orientation before associates recruitment. Not an event: it never shows
 // with the events. GUC students pick one of the days and the team they're
-// most curious about, with their GUC student email as proof they're GUCians.
-import { Instagram, Send } from 'lucide-react';
+// most curious about; the GUC ID shows they're GUCians, any email works.
+import { CalendarDays, IdCard, Instagram, MapPin, Send, Users } from 'lucide-react';
 import { useState } from 'react';
 import { PageTitle, SectionHeading, TxLabel } from '@/components/Brand';
 import { Turnstile } from '@/components/Turnstile';
 import { DataNotice } from '@/components/public/DataNotice';
-import { Button, Check2, TextInput } from '@/components/ui';
+import { Button, Check2, Select, TextInput } from '@/components/ui';
 import { api } from '@/lib/api';
-import { GUC_EMAIL_RE, GUC_ID_RE, orientationApi, type OrientationDay } from '@/lib/api/orientation';
+import { EMAIL_RE, GUC_ID_RE, MAJORS, orientationApi, type OrientationDay } from '@/lib/api/orientation';
 import { INSTAGRAM_URL } from '@/lib/env';
 import { fmtDate, fmtTime } from '@/lib/format';
 import { TEAM_INFO, TEDX_FAQ } from '@/lib/orientation-content';
@@ -84,7 +84,7 @@ export default function OrientationPage() {
   );
 }
 
-const EMPTY = { name: '', gucId: '', email: '', day: '', team: '' };
+const EMPTY = { name: '', gucId: '', email: '', major: '', day: '', team: '' };
 
 function SignupForm({ days, full, teams, divisions }: { days: OrientationDay[]; full: string[]; teams: Team[]; divisions: Division[] }) {
   const [f, setF] = useState(EMPTY);
@@ -94,9 +94,10 @@ function SignupForm({ days, full, teams, divisions }: { days: OrientationDay[]; 
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<{ day: OrientationDay; team: string; name: string } | null>(null);
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const open = days.filter((x) => Date.parse(x.ends_at) >= Date.now());
-  const ordered = divisions.flatMap((dv) => teams.filter((t) => t.division_id === dv.id));
+  const picked = teams.find((t) => t.id === f.team);
+  const place = [...new Set(open.map((x) => x.location).filter(Boolean))].join(' / ');
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,15 +105,16 @@ function SignupForm({ days, full, teams, divisions }: { days: OrientationDay[]; 
     if (!f.day) err.day = 'Pick the day you’ll come.';
     if (f.name.trim().length < 2) err.name = 'Enter your full name.';
     if (!GUC_ID_RE.test(f.gucId.trim())) err.gucId = 'Enter your GUC ID, like 58-12345.';
-    if (!GUC_EMAIL_RE.test(f.email.trim())) err.email = 'Use your GUC student email, ending in @student.guc.edu.eg.';
+    if (!f.major) err.major = 'Pick your major.';
+    if (!EMAIL_RE.test(f.email.trim())) err.email = 'Enter an email you check, like name@gmail.com.';
     if (!f.team) err.team = 'Pick the team you’re most interested in.';
     if (!consent) err.consent = 'Tick the box to continue.';
     setErrors(err);
     if (Object.keys(err).length) return;
     setBusy(true);
     try {
-      await orientationApi.signUp({ day_id: f.day, name: f.name.trim(), guc_id: f.gucId.trim(), email: f.email.trim().toLowerCase(), team_ids: [f.team], consent, turnstile_token: token });
-      setDone({ day: days.find((x) => x.id === f.day)!, team: teams.find((t) => t.id === f.team)?.name ?? '', name: f.name.trim().split(' ')[0] });
+      await orientationApi.signUp({ day_id: f.day, name: f.name.trim(), guc_id: f.gucId.trim(), email: f.email.trim().toLowerCase(), major: f.major, team_ids: [f.team], consent, turnstile_token: token });
+      setDone({ day: days.find((x) => x.id === f.day)!, team: picked?.name ?? '', name: f.name.trim().split(' ')[0] });
       setF(EMPTY); setConsent(false);
     } catch (x) {
       setErrors({ form: (x as Error).message });
@@ -121,62 +123,75 @@ function SignupForm({ days, full, teams, divisions }: { days: OrientationDay[]; 
 
   return (
     <>
-      <form className="tx-card orient-form grid gap-s5" onSubmit={submit} noValidate>
-        <div className="grid gap-s1">
-          <h2 className="h3 uppercase">Save your spot</h2>
-          <p className="text-body-sm text-ink-3">Takes a minute. Both days are the same, so come to one.</p>
-        </div>
+      <div className="orient-wrap">
+        <aside className="orient-side">
+          <span className="orient-side__k">What to expect</span>
+          <h2 className="orient-side__t">Meet every team in one visit</h2>
+          <ul className="orient-side__list">
+            <li><CalendarDays size={18} aria-hidden="true" /><span>{open.map((x) => `${fmtDate(x.starts_at)}, ${fmtTime(x.starts_at)}`).join(' or ')}<small>Both days are the same. Come to one.</small></span></li>
+            {place && <li><MapPin size={18} aria-hidden="true" /><span>{place}</span></li>}
+            <li><Users size={18} aria-hidden="true" /><span>Every team presents<small>Then ask them anything.</small></span></li>
+            <li><IdCard size={18} aria-hidden="true" /><span>Bring your GUC ID</span></li>
+          </ul>
+        </aside>
 
-        <fieldset className="grid gap-s2">
-          <legend className="orient-step"><span>1</span>Pick your day</legend>
-          <div className="grid gap-s2 sm:grid-cols-2">
-            {open.map((x) => {
-              const isFull = full.includes(x.id);
-              return (
-                <label key={x.id} className={'orient-day' + (f.day === x.id ? ' is-on' : '') + (isFull ? ' is-full' : '')}>
-                  <input type="radio" name="day" value={x.id} checked={f.day === x.id} disabled={isFull} onChange={set('day')} className="sr-only" />
-                  <span className="font-semibold">{fmtDate(x.starts_at)}</span>
-                  <span className="text-body-sm text-ink-2">{fmtTime(x.starts_at)}–{fmtTime(x.ends_at)}{x.location ? ` · ${x.location}` : ''}</span>
-                  {isFull && <span className="text-caption text-ink-3">Full</span>}
-                </label>
-              );
-            })}
+        <form className="tx-card orient-form grid gap-s6" onSubmit={submit} noValidate>
+          <div className="grid gap-s1">
+            <h2 className="h3 uppercase">Save your spot</h2>
+            <p className="text-body-sm text-ink-3">Takes a minute.</p>
           </div>
-          {errors.day && <p className="tx-help text-bad" role="alert">{errors.day}</p>}
-        </fieldset>
 
-        <fieldset className="grid gap-s3">
-          <legend className="orient-step"><span>2</span>About you</legend>
-          <TextInput label="Full name" value={f.name} onChange={set('name')} autoComplete="name" error={errors.name} />
-          <div className="grid gap-s4 sm:grid-cols-2">
-            <TextInput label="GUC ID" value={f.gucId} onChange={set('gucId')} placeholder="58-12345" error={errors.gucId} />
-            <TextInput label="GUC student email" type="email" value={f.email} onChange={set('email')} autoComplete="email" placeholder="name.surname@student.guc.edu.eg" error={errors.email} />
-          </div>
-        </fieldset>
+          <fieldset className="grid gap-s3">
+            <legend className="orient-step"><span>1</span>Pick your day</legend>
+            <div className="grid gap-s2 sm:grid-cols-2">
+              {open.map((x) => {
+                const isFull = full.includes(x.id);
+                return (
+                  <label key={x.id} className={'orient-day' + (f.day === x.id ? ' is-on' : '') + (isFull ? ' is-full' : '')}>
+                    <input type="radio" name="day" value={x.id} checked={f.day === x.id} disabled={isFull} onChange={set('day')} className="sr-only" />
+                    <span className="font-semibold">{fmtDate(x.starts_at)}</span>
+                    <span className="text-body-sm text-ink-2">{fmtTime(x.starts_at)}–{fmtTime(x.ends_at)}</span>
+                    {isFull && <span className="text-caption text-ink-3">Full</span>}
+                  </label>
+                );
+              })}
+            </div>
+            {errors.day && <p className="tx-help text-bad" role="alert">{errors.day}</p>}
+          </fieldset>
 
-        <fieldset className="grid gap-s2">
-          <legend className="orient-step"><span>3</span>The team you’re most interested in</legend>
-          <div className="grid gap-s2 grid-cols-1 sm:grid-cols-2">
-            {ordered.map((t) => (
-              <label key={t.id} className={'orient-team' + (f.team === t.id ? ' is-on' : '')}>
-                <input type="radio" name="team" value={t.id} checked={f.team === t.id} onChange={set('team')} className="sr-only" />
-                {t.name}
-              </label>
-            ))}
-          </div>
-          {errors.team && <p className="tx-help text-bad" role="alert">{errors.team}</p>}
-        </fieldset>
+          <fieldset className="grid gap-s4">
+            <legend className="orient-step"><span>2</span>About you</legend>
+            <TextInput label="Full name" value={f.name} onChange={set('name')} autoComplete="name" error={errors.name} />
+            <div className="grid gap-s4 sm:grid-cols-2">
+              <TextInput label="GUC ID" value={f.gucId} onChange={set('gucId')} placeholder="58-12345" inputMode="numeric" error={errors.gucId} />
+              <Select label="Major" value={f.major} onChange={set('major')} error={errors.major}>
+                <option value="">Choose your major</option>
+                {MAJORS.map((g) => <optgroup key={g.faculty} label={g.faculty}>{g.majors.map((m) => <option key={m} value={m}>{m}</option>)}</optgroup>)}
+              </Select>
+            </div>
+            <TextInput label="Email" type="email" value={f.email} onChange={set('email')} autoComplete="email" placeholder="name@gmail.com" help="Any email you check. We send your confirmation here." error={errors.email} />
+          </fieldset>
 
-        <div className="grid gap-s3">
-          <div className={errors.consent ? 'tx-field is-error' : ''}>
-            <Check2 checked={consent} onChange={(e) => setConsent(e.target.checked)} label="TEDxGUC may keep these details to plan orientation this season." />
-            {errors.consent && <p className="tx-help mt-s1" role="alert">{errors.consent}</p>}
+          <fieldset className="grid gap-s3">
+            <legend className="orient-step"><span>3</span>The team you’re most curious about</legend>
+            <Select label="Team" value={f.team} onChange={set('team')} error={errors.team}>
+              <option value="">Choose a team</option>
+              {divisions.map((dv) => <optgroup key={dv.id} label={dv.name}>{teams.filter((t) => t.division_id === dv.id).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>)}
+            </Select>
+            {picked && TEAM_INFO[picked.kind] && <p className="orient-teaminfo">{TEAM_INFO[picked.kind]}</p>}
+          </fieldset>
+
+          <div className="grid gap-s3">
+            <div className={errors.consent ? 'tx-field is-error' : ''}>
+              <Check2 checked={consent} onChange={(e) => setConsent(e.target.checked)} label="TEDxGUC may keep these details to plan orientation this season." />
+              {errors.consent && <p className="tx-help mt-s1" role="alert">{errors.consent}</p>}
+            </div>
+            <Turnstile resetKey={attempt} onToken={setToken} />
+            {errors.form && <p className="text-bad" role="alert">{errors.form}</p>}
+            <Button type="submit" block loading={busy}><Send aria-hidden="true" />Save my spot</Button>
           </div>
-          <Turnstile resetKey={attempt} onToken={setToken} />
-          {errors.form && <p className="text-bad" role="alert">{errors.form}</p>}
-          <Button type="submit" block loading={busy}><Send aria-hidden="true" />Save my spot</Button>
-        </div>
-      </form>
+        </form>
+      </div>
 
       {done && (
         <div className="orient-pop" role="dialog" aria-modal="true" aria-labelledby="orient-pop-t" onClick={() => setDone(null)}>

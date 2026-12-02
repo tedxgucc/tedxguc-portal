@@ -12,12 +12,24 @@ import type { Cycle } from '../types';
 
 export type OrientationDay = { id: string; cycle_id: string; starts_at: string; ends_at: string; location: string | null; capacity: number | null };
 export type DayCount = { day_id: string; signed_up: number; capacity: number | null; is_full: boolean };
-export type OrientationSignup = { id: string; cycle_id: string; day_id: string; name: string; guc_id: string; email: string; team_ids: string[]; attended: boolean; created_at: string };
-export type OrientationInput = { day_id: string; name: string; guc_id: string; email: string; team_ids: string[]; consent: boolean; turnstile_token?: string };
+export type OrientationSignup = { id: string; cycle_id: string; day_id: string; name: string; guc_id: string; email: string; major: string | null; team_ids: string[]; attended: boolean; created_at: string };
+export type OrientationInput = { day_id: string; name: string; guc_id: string; email: string; major: string; team_ids: string[]; consent: boolean; turnstile_token?: string };
 export type DayInput = Omit<OrientationDay, 'id'> & { id?: string };
 
 export const GUC_ID_RE = /^\d{1,3}-\d{3,6}$/;
-export const GUC_EMAIL_RE = /^[^@\s]+@student\.guc\.edu\.eg$/i;
+export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+// GUC majors, grouped by faculty, for the sign-up dropdown.
+export const MAJORS: { faculty: string; majors: string[] }[] = [
+  { faculty: 'Media Engineering & Technology', majors: ['Computer Science & Engineering', 'Digital Media Engineering & Technology'] },
+  { faculty: 'Information Engineering & Technology', majors: ['Communications', 'Networks', 'Electronics'] },
+  { faculty: 'Engineering & Materials Science', majors: ['Mechatronics', 'Production Engineering', 'Materials Engineering', 'Civil Engineering', 'Architecture'] },
+  { faculty: 'Pharmacy & Biotechnology', majors: ['Pharmacy', 'Biotechnology'] },
+  { faculty: 'Management Technology', majors: ['General Management', 'Business Informatics', 'Accounting', 'Finance', 'Marketing', 'Technology-based Management'] },
+  { faculty: 'Applied Sciences & Arts', majors: ['Graphic Design', 'Media Design', 'Product Design'] },
+  { faculty: 'Law & Legal Studies', majors: ['Law'] },
+  { faculty: 'Other', majors: ['Other'] },
+];
 
 export interface OrientationApi {
   /** The round being planned: the next associates round that has orientation days still to come. */
@@ -70,7 +82,7 @@ const live: OrientationApi = {
     return data;
   },
   async listSignups(cycleId) {
-    return run(db().from('orientation_signups').select('id, cycle_id, day_id, name, guc_id, email, team_ids, attended, created_at').eq('cycle_id', cycleId).order('created_at'));
+    return run(db().from('orientation_signups').select('id, cycle_id, day_id, name, guc_id, email, major, team_ids, attended, created_at').eq('cycle_id', cycleId).order('created_at'));
   },
   async setAttended(id, attended) { await run(db().from('orientation_signups').update({ attended }).eq('id', id)); },
 };
@@ -90,8 +102,8 @@ async function store(): Promise<Store> {
     { id: 'od-2', cycle_id: cycle.id, starts_at: at(6, 12), ends_at: at(6, 15), location: 'GUC, Building C, Hall C7.01', capacity: 120 },
   ] : [];
   const signups: OrientationSignup[] = cycle ? [
-    { id: 'os-1', cycle_id: cycle.id, day_id: 'od-1', name: 'Salma Hany', guc_id: '58-10321', email: 'salma.hany@student.guc.edu.eg', team_ids: ['t-md', 't-cc'], attended: false, created_at: at(-1, 10) },
-    { id: 'os-2', cycle_id: cycle.id, day_id: 'od-2', name: 'Omar Tarek', guc_id: '58-11872', email: 'omar.tarek@student.guc.edu.eg', team_ids: ['t-coach'], attended: false, created_at: at(-1, 11) },
+    { id: 'os-1', cycle_id: cycle.id, day_id: 'od-1', name: 'Salma Hany', guc_id: '58-10321', email: 'salma.hany@student.guc.edu.eg', major: 'Pharmacy', team_ids: ['t-md', 't-cc'], attended: false, created_at: at(-1, 10) },
+    { id: 'os-2', cycle_id: cycle.id, day_id: 'od-2', name: 'Omar Tarek', guc_id: '58-11872', email: 'omar.tarek@gmail.com', major: 'Computer Science & Engineering', team_ids: ['t-coach'], attended: false, created_at: at(-1, 11) },
   ] : [];
   return (mem = { days, signups });
 }
@@ -128,11 +140,11 @@ const demo: OrientationApi = {
     if (input.name.trim().length < 2) fail('invalid_name');
     if (!GUC_ID_RE.test(input.guc_id.trim())) fail('invalid_guc_id');
     const email = input.email.trim().toLowerCase();
-    if (!GUC_EMAIL_RE.test(email)) fail('not_gucian');
+    if (!EMAIL_RE.test(email)) fail('invalid_email');
     if (input.team_ids.length < 1 || input.team_ids.length > 3 || !input.team_ids.every((t) => demoTeams.some((x) => x.id === t))) fail('invalid_orientation_teams');
     if (s.signups.some((x) => x.cycle_id === day.cycle_id && (x.guc_id === input.guc_id.trim() || x.email === email))) fail('already_signed_up');
     if (day.capacity !== null && s.signups.filter((x) => x.day_id === day.id).length >= day.capacity) fail('orientation_full');
-    s.signups.push({ id: `os-${Math.random().toString(36).slice(2, 8)}`, cycle_id: day.cycle_id, day_id: day.id, name: input.name.trim(), guc_id: input.guc_id.trim(), email, team_ids: input.team_ids, attended: false, created_at: new Date().toISOString() });
+    s.signups.push({ id: `os-${Math.random().toString(36).slice(2, 8)}`, cycle_id: day.cycle_id, day_id: day.id, name: input.name.trim(), guc_id: input.guc_id.trim(), email, major: input.major || null, team_ids: input.team_ids, attended: false, created_at: new Date().toISOString() });
     save();
   },
   async listSignups(cycleId) {

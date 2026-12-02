@@ -24,6 +24,8 @@ export function OrientationTab() {
   const [rows, setRows] = useState<OrientationSignup[]>([]);
   const [adding, setAdding] = useState(false);
   const [dayFilter, setDayFilter] = useState('');
+  const [teamFilter, setTeamFilter] = useState('');
+  const [q, setQ] = useState('');
 
   useEffect(() => {
     Promise.all([recruitmentApi.listCycles(), api.listTeams()]).then(([c, t]) => {
@@ -41,7 +43,11 @@ export function OrientationTab() {
   useEffect(() => { setDays(null); load().catch(() => setDays([])); }, [load]);
 
   const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? '';
-  const shown = useMemo(() => rows.filter((r) => !dayFilter || r.day_id === dayFilter), [rows, dayFilter]);
+  const shown = useMemo(() => {
+    const n = q.trim().toLowerCase();
+    return rows.filter((r) => (!dayFilter || r.day_id === dayFilter) && (!teamFilter || r.team_ids.includes(teamFilter))
+      && (!n || [r.name, r.guc_id, r.email, r.major ?? ''].some((v) => v.toLowerCase().includes(n))));
+  }, [rows, dayFilter, teamFilter, q]);
   const byTeam = useMemo(() => teams.map((t) => ({ t, n: rows.filter((r) => r.team_ids.includes(t.id)).length })).filter((x) => x.n), [rows, teams]);
 
   if (cycles === null) return <Skeleton h={160} />;
@@ -58,7 +64,7 @@ export function OrientationTab() {
   const copyLink = () => { navigator.clipboard?.writeText(`${location.origin}${BASE_PATH}/orientation/`); toast('ok', 'Sign-up link copied.'); };
   const exportCsv = () => {
     const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
-    const lines = [['Name', 'GUC ID', 'Email', 'Day', 'Teams', 'Attended'].join(','), ...shown.map((r) => [r.name, r.guc_id, r.email, fmtDate(days?.find((d) => d.id === r.day_id)?.starts_at ?? r.created_at), r.team_ids.map(teamName).join(' / '), r.attended ? 'yes' : 'no'].map((v) => esc(String(v))).join(','))];
+    const lines = [['Name', 'GUC ID', 'Email', 'Major', 'Day', 'Teams', 'Attended'].join(','), ...shown.map((r) => [r.name, r.guc_id, r.email, r.major ?? '', fmtDate(days?.find((d) => d.id === r.day_id)?.starts_at ?? r.created_at), r.team_ids.map(teamName).join(' / '), r.attended ? 'yes' : 'no'].map((v) => esc(String(v))).join(','))];
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })); a.download = 'orientation-signups.csv'; a.click();
   };
 
@@ -68,7 +74,7 @@ export function OrientationTab() {
         <div className="min-w-[240px]"><Select label="Round" value={cycleId} onChange={(e) => setCycleId(e.target.value)}>{cycles.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></div>
         <Button variant="secondary" onClick={copyLink}><Copy size={16} aria-hidden="true" />Copy sign-up link</Button>
       </div>
-      <p className="text-caption text-ink-3 -mt-s3">The orientation page is not an event: it doesn’t show with the events. Share the link, or students find it from the Join page while orientation is coming up. Only GUC student emails can sign up.</p>
+      <p className="text-caption text-ink-3 -mt-s3">The orientation page is not an event: it doesn’t show with the events. Share the link, or students find it from the Join page while orientation is coming up. Students sign up with their GUC ID and any email.</p>
 
       <section className="grid gap-s3">
         <h2 className="h4 uppercase">Days</h2>
@@ -91,20 +97,22 @@ export function OrientationTab() {
 
       <section className="grid gap-s3">
         <div className="flex flex-wrap items-end justify-between gap-s3">
-          <h2 className="h4 uppercase">Signed up · {rows.length}</h2>
-          <div className="flex flex-wrap items-end gap-s2">
-            {days && days.length > 1 && <div className="min-w-[180px]"><Select label="Day" value={dayFilter} onChange={(e) => setDayFilter(e.target.value)}><option value="">Both days</option>{days.map((d) => <option key={d.id} value={d.id}>{fmtDate(d.starts_at)}</option>)}</Select></div>}
-            {!!shown.length && <Button variant="secondary" small onClick={exportCsv}>Download CSV</Button>}
-          </div>
+          <h2 className="h4 uppercase">Signed up · {shown.length === rows.length ? rows.length : `${shown.length} of ${rows.length}`}</h2>
+          {!!shown.length && <Button variant="secondary" small onClick={exportCsv}>Download CSV</Button>}
         </div>
-        {!!byTeam.length && <div className="flex flex-wrap gap-s2">{byTeam.map(({ t, n }) => <Chip key={t.id} kind="soft">{t.name} · {n}</Chip>)}</div>}
-        {!shown.length ? <p className="text-ink-2">Nobody yet.</p> : (
+        <div className="flex flex-wrap items-end gap-s3">
+          <div className="min-w-[200px] flex-1 max-w-[320px]"><TextInput label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, GUC ID, email, major" /></div>
+          {days && days.length > 1 && <div className="min-w-[180px]"><Select label="Day" value={dayFilter} onChange={(e) => setDayFilter(e.target.value)}><option value="">All days</option>{days.map((d) => <option key={d.id} value={d.id}>{fmtDate(d.starts_at)} · {rows.filter((r) => r.day_id === d.id).length}</option>)}</Select></div>}
+          {byTeam.length > 0 && <div className="min-w-[200px]"><Select label="Team" value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)}><option value="">All teams</option>{byTeam.map(({ t, n }) => <option key={t.id} value={t.id}>{t.name} · {n}</option>)}</Select></div>}
+        </div>
+        {!!byTeam.length && <div className="flex flex-wrap gap-s2">{byTeam.map(({ t, n }) => <button key={t.id} type="button" className="bg-transparent border-0 p-0 cursor-pointer" onClick={() => setTeamFilter(teamFilter === t.id ? '' : t.id)} aria-pressed={teamFilter === t.id}><Chip kind={teamFilter === t.id ? 'ok' : 'soft'}>{t.name} · {n}</Chip></button>)}</div>}
+        {!shown.length ? <p className="text-ink-2">{rows.length ? 'No one matches.' : 'Nobody yet.'}</p> : (
           <div className="overflow-x-auto">
             <table className="tx-table w-full">
-              <thead><tr><th>Name</th><th>GUC ID</th><th>Email</th><th>Day</th><th>Interested in</th><th>Came</th></tr></thead>
+              <thead><tr><th>Name</th><th>GUC ID</th><th>Email</th><th>Major</th><th>Day</th><th>Interested in</th><th>Came</th></tr></thead>
               <tbody>{shown.map((r) => (
                 <tr key={r.id}>
-                  <td className="font-semibold">{r.name}</td><td>{r.guc_id}</td><td className="text-body-sm">{r.email}</td>
+                  <td className="font-semibold">{r.name}</td><td>{r.guc_id}</td><td className="text-body-sm">{r.email}</td><td className="text-body-sm">{r.major ?? '—'}</td>
                   <td>{fmtDate(days?.find((d) => d.id === r.day_id)?.starts_at ?? '')}</td>
                   <td className="text-body-sm">{r.team_ids.map(teamName).join(', ')}</td>
                   <td><input type="checkbox" checked={r.attended} onChange={() => tick(r)} aria-label={`${r.name} came`} /></td>

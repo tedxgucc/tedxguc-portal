@@ -13,7 +13,7 @@ before(async () => {
 });
 
 test('only GUC student emails and GUC IDs can sign up', async () => {
-  await rejects(sign(day1, '58-12345', 'someone@gmail.com', [md]), /not_gucian/);
+  await rejects(sign(day1, '58-12345', 'not-an-email', [md]), /invalid_email/);
   await rejects(sign(day1, '12345', 'a.b@student.guc.edu.eg', [md]), /invalid_guc_id/);
   await rejects(sign(day1, '58-12345', 'a.b@student.guc.edu.eg', []), /invalid_orientation_teams/);
   const r = await sign(day1, '58-12345', 'A.B@student.guc.edu.eg', [md, coach]);
