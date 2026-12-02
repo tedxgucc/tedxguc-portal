@@ -2,7 +2,7 @@
 // Orientation before associates recruitment. Not an event: it never shows
 // with the events. GUC students pick one of the days and the team they're
 // most curious about; the GUC ID shows they're GUCians, any email works.
-import { CalendarDays, IdCard, Instagram, MapPin, Send, Users } from 'lucide-react';
+import { CalendarDays, Instagram, MapPin, Send, Users } from 'lucide-react';
 import { useState } from 'react';
 import { PageTitle, SectionHeading, TxLabel } from '@/components/Brand';
 import { Turnstile } from '@/components/Turnstile';
@@ -131,7 +131,6 @@ function SignupForm({ days, full, teams, divisions }: { days: OrientationDay[]; 
             <li><CalendarDays size={18} aria-hidden="true" /><span>{open.map((x) => `${fmtDate(x.starts_at)}, ${fmtTime(x.starts_at)}`).join(' or ')}<small>Both days are the same. Come to one.</small></span></li>
             {place && <li><MapPin size={18} aria-hidden="true" /><span>{place}</span></li>}
             <li><Users size={18} aria-hidden="true" /><span>Every team presents<small>Then ask them anything.</small></span></li>
-            <li><IdCard size={18} aria-hidden="true" /><span>Bring your GUC ID</span></li>
           </ul>
         </aside>
 
@@ -204,7 +203,7 @@ function SignupForm({ days, full, teams, divisions }: { days: OrientationDay[]; 
               <div><span>Time</span><b>{fmtTime(done.day.starts_at)}–{fmtTime(done.day.ends_at)}</b></div>
               {done.day.location && <div><span>Place</span><b>{done.day.location}</b></div>}
             </div>
-            <p className="orient-pop__note">Bring your GUC ID. See you there.</p>
+            <p className="orient-pop__note">See you there.</p>
             <button type="button" className="orient-pop__btn" onClick={() => setDone(null)} autoFocus>Done</button>
           </div>
         </div>
