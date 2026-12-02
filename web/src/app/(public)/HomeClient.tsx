@@ -25,7 +25,7 @@ export default function HomeClient({ initial }: { initial?: HomeData }) {
   const years = new Date().getFullYear() - 2013;
   const heroWords = featured && isNext ? featured.title.split(' ').filter(Boolean) : ['Ideas', 'Worth', 'Spreading'];
   const heroRef = useRef<HTMLElement>(null), dotRef = useRef<HTMLDivElement>(null), h1Ref = useRef<HTMLHeadingElement>(null);
-  // The red dot drifts with the pointer and grows on scroll; the headline turns white where the dot sits behind it.
+  // The red dot drifts with the mouse (not on touch or scroll, to keep scrolling smooth); the headline turns white where the dot sits behind it.
   useEffect(() => {
     const hero = heroRef.current, dot = dotRef.current, h1 = h1Ref.current; if (!hero || !dot || !h1) return;
     const white = h1.querySelector<HTMLElement>('.rd-h1-white'); if (!white) return;
@@ -40,15 +40,15 @@ export default function HomeClient({ initial }: { initial?: HomeData }) {
       sync(); if (px !== tx || py !== ty) raf = requestAnimationFrame(frame); };
     const kick = () => { if (!raf && visible) raf = requestAnimationFrame(frame); };
     const move = (e: PointerEvent) => { tx = (e.clientX / innerWidth - .5) * 46; ty = (e.clientY / innerHeight - .5) * 34; kick(); };
-    const scroll = () => { if (!visible) return; const p = Math.min(1, scrollY / innerHeight); sc = 1 + p * .35; ty = p * 120; kick(); };
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) kick(); });
     io.observe(hero);
     // The opening animation scales the dot for ~1.6s: keep the white headline in step during it.
     const t0 = performance.now(); const opening = () => { sync(); if (performance.now() - t0 < 1800) requestAnimationFrame(opening); };
-    if (!reduce) { hero.addEventListener('pointermove', move); addEventListener('scroll', scroll, { passive: true }); opening(); }
+    const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (!reduce) { if (fine) hero.addEventListener('pointermove', move); opening(); }
     else sync();
     addEventListener('resize', sync);
-    return () => { cancelAnimationFrame(raf); io.disconnect(); hero.removeEventListener('pointermove', move); removeEventListener('scroll', scroll); removeEventListener('resize', sync); };
+    return () => { cancelAnimationFrame(raf); io.disconnect(); hero.removeEventListener('pointermove', move); removeEventListener('resize', sync); };
   }, [heroWords.join(' ')]); // eslint-disable-line react-hooks/exhaustive-deps
   const numsRef = useRef<HTMLElement>(null), circlesRef = useRef<HTMLDivElement>(null);
   // The black band opens like an iris as it scrolls in; the numbers count up once.

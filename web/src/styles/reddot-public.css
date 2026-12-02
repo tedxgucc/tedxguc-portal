@@ -436,3 +436,9 @@ label.orient-team:has(input:focus-visible) { outline: 2px solid #e62b1e; outline
 .home-orient:hover .home-orient__go svg { transform: translateX(3px); }
 @media (prefers-reduced-motion: reduce) { .home-orient__dot { animation: none; } }
 .home-orient-wrap + .home-orient-wrap { border-top: 1px solid rgba(255,255,255,.25); }
+
+/* Performance: no blur layers over moving content, and no endless footer ripple. */
+.public-speaker__cue { backdrop-filter: none; background: color-mix(in srgb, var(--bg) 88%, transparent); }
+.public-header, .public-header.is-scrolled { backdrop-filter: none; }
+.public-footer__lead::before, .public-footer__lead::after { animation-iteration-count: 2; will-change: auto; }
+.rd-dot svg { will-change: auto; }
