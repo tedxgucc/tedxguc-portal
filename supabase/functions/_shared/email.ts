@@ -152,10 +152,7 @@ export async function sendPlain(to: string, subject: string, text: string, kicke
 // Gmail tends to file designed emails under Promotions; this one reads like a normal message.
 export async function sendPersonal(to: string, subject: string, text: string, replyTo?: string) {
   const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const html = text.split(/
-{2,}/).map((para) => `<p>${esc(para).replace(/
-/g, '<br>')}</p>`).join('
-');
+  const html = text.split(/\n{2,}/).map((para) => `<p>${esc(para).replace(/\n/g, '<br>')}</p>`).join('');
   await send(to, subject, `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#222">${html}</div>`, text, [], { replyTo });
 }
 
