@@ -27,7 +27,7 @@ import { clientIp, fromDbError, handle, HttpError, json } from '../_shared/http.
 import { verifyTurnstile } from '../_shared/turnstile.ts';
 import { registrationErrors, cleanRegistrationAnswers, guestTypeFor } from '../_shared/event-registration.ts';
 import {
-  sendApplicationNotice, sendPlain, sendStatusLink, sendTicket, sendWaitlisted,
+  sendApplicationNotice, sendPersonal, sendPlain, sendStatusLink, sendTicket, sendWaitlisted,
 } from '../_shared/email.ts';
 import { sendNotice } from '../_shared/email.ts';
 import { passwordCode } from '../_shared/auth-links.ts';
@@ -228,14 +228,14 @@ Deno.serve(handle(async (req) => {
       });
       if (error) throw fromDbError(error);
       const when = new Date(data.starts_at).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-      await sendPlain(email, 'Your TEDxGUC orientation day', `Hi ${name},
+      await sendPersonal(email, 'Your TEDxGUC Orientation Day', `Hi ${name},
 
-You're signed up for the TEDxGUC orientation on ${when}${data.location ? ' at ' + data.location : ''}.
+You're signed up for the TEDxGUC Orientation Day on ${when}${data.location ? ' at ' + data.location : ''}.
 
-We'll introduce TEDx, the club and every team, so you can choose where to apply when associates recruitment opens. Bring your GUC ID.
+We'll introduce TEDx, the club and every team, so you can choose where to apply when associates recruitment opens.
 
 See you there,
-TEDxGUC`, 'Orientation').catch((e) => console.error('orientation email', e));
+TEDxGUC`).catch((e) => console.error('orientation email', e));
       return json({ ok: true, ...data });
     }
 

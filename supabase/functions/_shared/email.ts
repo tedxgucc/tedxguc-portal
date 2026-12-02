@@ -148,6 +148,17 @@ export async function sendPlain(to: string, subject: string, text: string, kicke
   await send(to, subject, mail.html, mail.text, [], { replyTo });
 }
 
+// A personal-looking email: plain paragraphs, no logo, images, colours or buttons.
+// Gmail tends to file designed emails under Promotions; this one reads like a normal message.
+export async function sendPersonal(to: string, subject: string, text: string, replyTo?: string) {
+  const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const html = text.split(/
+{2,}/).map((para) => `<p>${esc(para).replace(/
+/g, '<br>')}</p>`).join('
+');
+  await send(to, subject, `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#222">${html}</div>`, text, [], { replyTo });
+}
+
 // A short notice with an explicit button (account emails: invites, password links).
 export async function sendNotice(to: string, subject: string, n: { kicker: string; title: string; paragraphs: string[]; code?: string; button?: { label: string; url: string }; after?: string[] }) {
   const mail = layout({ kicker: n.kicker, title: n.title, intro: n.paragraphs, code: n.code, button: n.button, after: n.after });
