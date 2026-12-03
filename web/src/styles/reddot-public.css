@@ -450,3 +450,20 @@ label.orient-team:has(input:focus-visible) { outline: 2px solid #e62b1e; outline
   .home-orient__x, .home-orient__gl { display: none; }
   .home-orient__go { width: 36px; height: 36px; border-radius: 50%; background: #fff; color: #e62b1e; justify-content: center; text-decoration: none; }
 }
+
+/* Notice bars, louder: taller, bigger type, a white button you can't miss. */
+.home-orient { min-height: 76px; padding: 14px 24px; gap: 10px 22px; font-size: 18px; }
+.home-orient__dot { width: 12px; height: 12px; }
+.home-orient__t b { font-size: 15px; letter-spacing: .1em; margin-right: 10px; }
+.home-orient__go { padding: 12px 22px; border-radius: 999px; background: #fff; color: #e62b1e; text-decoration: none; font-weight: 800; font-size: 16px; box-shadow: 0 6px 20px rgba(0,0,0,.18); animation: home-orient-nudge 2.8s ease-in-out infinite; }
+.home-orient:hover .home-orient__go { background: #0c0c0c; color: #fff; }
+@keyframes home-orient-nudge { 0%, 70%, 100% { transform: none; } 80% { transform: scale(1.07); } 90% { transform: scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .home-orient__go { animation: none; } }
+@media (max-width: 640px) {
+  .home-orient { grid-template-columns: auto minmax(0, 1fr); min-height: 0; padding: 16px 16px 18px; gap: 10px 12px; }
+  .home-orient__dot { width: 10px; height: 10px; }
+  .home-orient__t { font-size: 17px; font-weight: 700; gap: 3px; }
+  .home-orient__t b { font-size: 12px; }
+  .home-orient__gl { display: inline; }
+  .home-orient__go { grid-column: 1 / -1; width: 100%; height: 48px; border-radius: 999px; padding: 0 20px; font-size: 16px; }
+}
