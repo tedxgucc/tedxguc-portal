@@ -101,10 +101,12 @@ function SignupForm({ days, full, teams, divisions }: { days: OrientationDay[]; 
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Phones type other dashes or spaces: 58 12345, 58–12345, 58_12345 all mean 58-12345.
+    const gucId = f.gucId.trim().replace(/\s*[\s‐-―_.\/]\s*/g, '-');
     const err: Record<string, string> = {};
     if (!f.day) err.day = 'Pick the day you’ll come.';
     if (f.name.trim().length < 2) err.name = 'Enter your full name.';
-    if (!GUC_ID_RE.test(f.gucId.trim())) err.gucId = 'Enter your GUC ID, like 58-12345.';
+    if (!GUC_ID_RE.test(gucId)) err.gucId = 'Enter your GUC ID, like 58-12345.';
     if (!f.major) err.major = 'Pick your major.';
     if (!EMAIL_RE.test(f.email.trim())) err.email = 'Enter an email you check, like name@gmail.com.';
     if (!f.team) err.team = 'Pick the team you’re most interested in.';
@@ -113,7 +115,7 @@ function SignupForm({ days, full, teams, divisions }: { days: OrientationDay[]; 
     if (Object.keys(err).length) return;
     setBusy(true);
     try {
-      await orientationApi.signUp({ day_id: f.day, name: f.name.trim(), guc_id: f.gucId.trim(), email: f.email.trim().toLowerCase(), major: f.major, team_ids: [f.team], consent, turnstile_token: token });
+      await orientationApi.signUp({ day_id: f.day, name: f.name.trim(), guc_id: gucId, email: f.email.trim().toLowerCase(), major: f.major, team_ids: [f.team], consent, turnstile_token: token });
       setDone({ day: days.find((x) => x.id === f.day)!, team: picked?.name ?? '', name: f.name.trim().split(' ')[0] });
       setF(EMPTY); setConsent(false);
     } catch (x) {
@@ -162,7 +164,7 @@ function SignupForm({ days, full, teams, divisions }: { days: OrientationDay[]; 
             <legend className="orient-step"><span>2</span>About you</legend>
             <TextInput label="Full name" value={f.name} onChange={set('name')} autoComplete="name" error={errors.name} />
             <div className="grid gap-s4 sm:grid-cols-2">
-              <TextInput label="GUC ID" value={f.gucId} onChange={set('gucId')} placeholder="58-12345" inputMode="numeric" error={errors.gucId} />
+              <TextInput label="GUC ID" value={f.gucId} onChange={set('gucId')} placeholder="58-12345" autoCapitalize="off" autoCorrect="off" spellCheck={false} error={errors.gucId} />
               <Select label="Major" value={f.major} onChange={set('major')} error={errors.major}>
                 <option value="">Choose your major</option>
                 {MAJORS.map((g) => <optgroup key={g.faculty} label={g.faculty}>{g.majors.map((m) => <option key={m} value={m}>{m}</option>)}</optgroup>)}
