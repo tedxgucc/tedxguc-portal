@@ -442,3 +442,11 @@ label.orient-team:has(input:focus-visible) { outline: 2px solid #e62b1e; outline
 .public-header, .public-header.is-scrolled { backdrop-filter: none; }
 .public-footer__lead::before, .public-footer__lead::after { animation-iteration-count: 2; will-change: auto; }
 .rd-dot svg { will-change: auto; }
+/* Phones: one tidy row — dot, two short lines, a round arrow button. */
+@media (max-width: 640px) {
+  .home-orient { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; justify-content: stretch; text-align: left; gap: 12px; padding: 10px 16px; min-height: 56px; }
+  .home-orient__t { display: grid; gap: 1px; font-size: 14px; }
+  .home-orient__t b { font-size: 11px; margin: 0; opacity: .9; }
+  .home-orient__x, .home-orient__gl { display: none; }
+  .home-orient__go { width: 36px; height: 36px; border-radius: 50%; background: #fff; color: #e62b1e; justify-content: center; text-decoration: none; }
+}

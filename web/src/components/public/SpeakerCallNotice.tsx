@@ -14,8 +14,8 @@ export function SpeakerCallNotice() {
     <section className="home-orient-wrap" aria-label="Call for speakers">
       <Link href="/speak" className="home-orient">
         <span className="home-orient__dot" aria-hidden="true" />
-        <span className="home-orient__t"><b>Call for speakers</b>Have an idea worth spreading? Open until {fmtDate(call.closes_at)}</span>
-        <span className="home-orient__go">Apply to speak<ArrowRight size={16} aria-hidden="true" /></span>
+        <span className="home-orient__t"><b>Call for speakers</b><span><span className="home-orient__x">Have an idea worth spreading? </span>Open until {fmtDate(call.closes_at)}</span></span>
+        <span className="home-orient__go"><span className="home-orient__gl">Apply to speak</span><ArrowRight size={16} aria-hidden="true" /></span>
       </Link>
     </section>
   );
