@@ -102,7 +102,7 @@ function SignupForm({ days, full, teams, divisions }: { days: OrientationDay[]; 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     // Phones type other dashes or spaces: 58 12345, 58–12345, 58_12345 all mean 58-12345.
-    const gucId = f.gucId.trim().replace(/\s*[\s‐-―_.\/]\s*/g, '-');
+    const gucId = f.gucId.trim().replace(/\s*[\s\-‐-―_./]+\s*/g, '-');
     const err: Record<string, string> = {};
     if (!f.day) err.day = 'Pick the day you’ll come.';
     if (f.name.trim().length < 2) err.name = 'Enter your full name.';
