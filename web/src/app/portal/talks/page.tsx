@@ -4,6 +4,7 @@
 import { ArrowRight, Copy, Download, ExternalLink, Plus, Search, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PageTitle } from '@/components/Brand';
+import { ContactActions } from '@/components/portal/ContactActions';
 import { downloadCsv } from '@/components/portal/FinanceBits';
 import { usePortal } from '@/components/portal/PortalContext';
 import { useToast } from '@/components/Toast';
@@ -12,6 +13,8 @@ import {
   isOpen, STANDARD_QUESTIONS, talksApi,
   type CallQuestion, type SpeakerCall, type SpeakerSource, type TalkContact, type TalkEvent, type TalkSpeaker, GENRES } from '@/lib/api/talks';
 import { BASE_PATH } from '@/lib/env';
+// Genres are stored together in `field`, separated by "; ".
+const genresOf = (f: string | null | undefined) => (f ?? '').split(';').map((x) => x.trim()).filter(Boolean);
 import { fmtDate, fmtShortDate, fromLocalInput, toLocalInput } from '@/lib/format';
 import { canUseTalks } from '@/lib/roles';
 
@@ -58,7 +61,7 @@ function SpeakersTab() {
   const [editing, setEditing] = useState<TalkSpeaker | 'new' | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const list = useMemo(() => (rows ?? []).filter((r) => (view === 'screening') === inScreening(r)), [rows, view]);
-  const shown = useMemo(() => list.filter((r) => (!genre || r.field === genre)
+  const shown = useMemo(() => list.filter((r) => (!genre || genresOf(r.field).includes(genre))
     && (!q.trim() || [r.name, r.topic, r.email, r.organization, r.field].some((v) => v?.toLowerCase().includes(q.trim().toLowerCase())))), [list, q, genre]);
   const nScreening = (rows ?? []).filter(inScreening).length;
   const move = async (r: TalkSpeaker, toDb: boolean) => {
@@ -79,7 +82,7 @@ function SpeakersTab() {
         {view === 'database' && <Button onClick={() => setEditing('new')}><Plus aria-hidden="true" />Add speaker</Button>}
         <div className="min-w-[220px] flex-1 max-w-[360px] relative"><TextInput label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, topic, email…" /><Search size={16} className="absolute right-[14px] bottom-[14px] text-ink-3" aria-hidden="true" /></div>
         <div className="min-w-[200px]"><Select label="Genre" value={genre} onChange={(e) => setGenre(e.target.value)}>
-          <option value="">All genres</option>{GENRES.map((g) => <option key={g} value={g}>{g} ({list.filter((r) => r.field === g).length})</option>)}
+          <option value="">All genres</option>{GENRES.map((g) => <option key={g} value={g}>{g} ({list.filter((r) => genresOf(r.field).includes(g)).length})</option>)}
         </Select></div>
         {!!shown.length && <Button variant="secondary" small onClick={exportCsv}><Download size={16} aria-hidden="true" />CSV</Button>}
       </div>
@@ -92,13 +95,16 @@ function SpeakersTab() {
           {shown.map((r) => (
             <li key={r.id} className="tx-card grid gap-s3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" style={{ padding: '14px 16px' }}>
               <button type="button" className="text-left grid gap-s2 cursor-pointer bg-transparent border-0 p-0 min-w-0" onClick={() => setEditing(r)}>
-                <span className="flex flex-wrap items-center gap-s2"><span className="font-semibold">{r.name}</span>{r.field && <Chip kind="soft">{r.field}</Chip>}</span>
+                <span className="flex flex-wrap items-center gap-s2"><span className="font-semibold">{r.name}</span>{genresOf(r.field).map((g) => <Chip key={g} kind="soft">{g}</Chip>)}</span>
                 <span className="text-body-sm text-ink-2">{r.topic ?? 'No topic yet'}</span>
                 <span className="text-caption text-ink-3">{[r.source === 'applied' ? `Applied${r.call_id ? ` · ${calls?.find((c) => c.id === r.call_id)?.title ?? 'a call'}` : ''}` : r.source === 'referred' ? 'Referred' : 'Scouted', r.organization, fmtShortDate(r.created_at)].filter(Boolean).join(' · ')}</span>
               </button>
+              <span className="flex flex-wrap items-center gap-s2">
+              <ContactActions name={r.name} phone={r.phone} email={r.email} />
               {view === 'screening'
                 ? <Button small onClick={() => move(r, true)} loading={moving === r.id}><ArrowRight size={16} aria-hidden="true" />Move to database</Button>
                 : r.source === 'applied' && <Button small variant="ghost" onClick={() => move(r, false)} loading={moving === r.id}>Back to screening</Button>}
+              </span>
             </li>
           ))}
         </ul>
@@ -146,14 +152,19 @@ function SpeakerModal({ row, calls, onClose, onSaved }: { row: TalkSpeaker | nul
           <TextInput label="Email" type="email" value={f.email ?? ''} onChange={set('email')} />
           <TextInput label="Phone / WhatsApp" type="tel" value={f.phone ?? ''} onChange={set('phone')} />
           <TextInput label="University / work" value={f.organization ?? ''} onChange={set('organization')} />
-          <Select label="Genre" value={f.field ?? ''} onChange={set('field')}>
-            <option value="">Not set</option>{GENRES.map((g) => <option key={g} value={g}>{g}</option>)}
-            {f.field && !GENRES.includes(f.field) && <option value={f.field}>{f.field}</option>}
-          </Select>
           <Select label="Source" value={f.source} onChange={set('source')}>
             {(['applied', 'referred', 'scouted'] as SpeakerSource[]).map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
           </Select>
           <TextInput label="Links (LinkedIn, Instagram…)" value={f.links ?? ''} onChange={set('links')} />
+          <fieldset className="sm:col-span-2 grid gap-s2">
+            <legend className="tx-label mb-s2">Genres (pick all that fit)</legend>
+            <div className="grid gap-x-s4 gap-y-s1 sm:grid-cols-2">
+              {[...GENRES, ...genresOf(f.field).filter((g) => !GENRES.includes(g))].map((g) => {
+                const on = genresOf(f.field).includes(g);
+                return <Check2 key={g} label={g} checked={on} onChange={() => setF((o) => { const cur = genresOf(o.field); return { ...o, field: (on ? cur.filter((x) => x !== g) : [...cur, g]).join('; ') }; })} />;
+              })}
+            </div>
+          </fieldset>
         </div>
         <TextInput label="Video link (Google Drive)" value={f.video_url ?? ''} onChange={set('video_url')} placeholder="https://drive.google.com/…" />
         {f.video_url && <a className="tx-link text-body-sm inline-flex items-center gap-s1" href={f.video_url} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} aria-hidden="true" />Open the video</a>}
