@@ -85,7 +85,7 @@ export function OrientationTab() {
               return (
                 <li key={d.id} className="tx-card grid grid-cols-[minmax(0,1fr)_auto] gap-s3 items-center" style={{ padding: '12px 16px' }}>
                   <span className="grid min-w-0"><span className="font-semibold">{fmtDate(d.starts_at)} · {fmtTime(d.starts_at)}–{fmtTime(d.ends_at)}</span>
-                    <span className="text-caption text-ink-3 truncate">{d.location ?? 'No place yet'} · {n}{d.capacity ? ` / ${d.capacity}` : ''} signed up{chair ? '' : ' (your teams)'}</span></span>
+                    <span className="text-caption text-ink-3 truncate">{d.location ?? 'No place yet'} · {n}{d.capacity ? ` / ${d.capacity}` : ''} signed up{chair || me.role === 'curator' ? '' : ' (your teams)'}</span></span>
                   {chair && <button className="tx-iconbtn" aria-label={`Remove ${fmtDate(d.starts_at)}`} onClick={() => removeDay(d)}><Trash2 size={18} /></button>}
                 </li>
               );
