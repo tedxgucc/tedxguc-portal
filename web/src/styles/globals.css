@@ -201,3 +201,10 @@ input[type="datetime-local"]::-webkit-datetime-edit { overflow: hidden; }
 .tx-modal__body, [role="dialog"] .grid { min-width: 0; }
 [role="dialog"] { overflow-x: hidden; }
 .tx-input, .tx-select { min-width: 0; }
+
+/* Phones and the installed app: never let anything make the page wider than the screen
+   (that's what makes the app open zoomed or let you drag sideways), and stop iOS
+   from enlarging text by itself. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { overflow-x: clip; max-width: 100%; }
+img, video, svg, canvas, iframe { max-width: 100%; }
