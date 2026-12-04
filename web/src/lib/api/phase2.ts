@@ -55,6 +55,8 @@ export interface FinanceApi {
   listAllTransactions(): Promise<Transaction[]>;
   createTransaction(input: NewTransaction): Promise<Transaction>;
   attachFatora(txnId: string, file: File): Promise<void>;
+  /** Unlinks the fatora; the file itself stays in storage for the audit trail. */
+  removeFatora(txnId: string): Promise<void>;
   openFile(path: string): Promise<string | null>;
   voidTransaction(id: string, reason: string): Promise<void>;
   editBankTransaction(id: string, patch: BankEdit): Promise<void>;
@@ -175,6 +177,9 @@ const liveFinance: FinanceApi = {
     const { error } = await db().storage.from('finance').upload(path, file, { contentType: file.type });
     if (error) throw new ApiError('upload_failed', 'The upload failed. Try a smaller photo or PDF.');
     await run(db().from('transactions').update({ fatora_path: path }).eq('id', txnId));
+  },
+  async removeFatora(txnId) {
+    await run(db().from('transactions').update({ fatora_path: null }).eq('id', txnId));
   },
   async openFile(path) {
     const { data } = await db().storage.from('finance').createSignedUrl(path, 300);

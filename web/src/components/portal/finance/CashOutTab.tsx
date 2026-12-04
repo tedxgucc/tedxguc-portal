@@ -3,7 +3,7 @@
 // Cash out: every entry gets a number (CO-2027-0001), a fatora (flagged if
 // missing) and one-tap paperwork. Cash in: money received in cash (CI-…), no VAT.
 // Cash taken out of the bank shows here as Cash in automatically.
-import { ArrowDownLeft, ArrowUpRight, Ban, Eye, FileText, X } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Ban, Eye, FileText, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { usePortal } from '@/components/portal/PortalContext';
 import { useToast } from '@/components/Toast';
@@ -28,6 +28,10 @@ export function CashOutTab() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [pack, setPack] = useState<Transaction[]>([]);
   const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const removeFatora = async (t: Transaction) => {
+    if (!confirm(`Remove the fatora from ${t.doc_number}? It will show as “No fatora” until you upload one again.`)) return;
+    try { await financeApi.removeFatora(t.id); toast('ok', 'Fatora removed.'); load(); } catch (e) { toast('bad', 'Couldn’t remove it.', (e as Error).message); }
+  };
   const viewFatora = async (t: Transaction) => {
     const url = t.fatora_path ? await financeApi.openFile(t.fatora_path).catch(() => null) : null;
     if (url) window.open(url, '_blank', 'noopener'); else toast('bad', 'Couldn’t open the fatora.');
@@ -84,6 +88,8 @@ export function CashOutTab() {
                 <div className="flex flex-wrap gap-s2">
                   {!t.fatora_path && <FatoraUpload onFile={async (f) => { await financeApi.attachFatora(t.id, f); load(); }} />}
                   {t.fatora_path && <Button small variant="ghost" onClick={() => viewFatora(t)}><Eye aria-hidden="true" />View fatora</Button>}
+                  {t.fatora_path && <FatoraUpload label="Replace fatora" onFile={async (f) => { await financeApi.attachFatora(t.id, f); toast('ok', 'Fatora replaced.'); load(); }} />}
+                  {t.fatora_path && <Button small variant="ghost" onClick={() => removeFatora(t)}><Trash2 aria-hidden="true" />Remove fatora</Button>}
                   <Button small variant="secondary" onClick={() => setPack([t])}><FileText aria-hidden="true" />Expense form + memo</Button>
                   <Button small variant="ghost" onClick={() => setVoiding(t)}><Ban aria-hidden="true" />Void</Button>
                 </div>

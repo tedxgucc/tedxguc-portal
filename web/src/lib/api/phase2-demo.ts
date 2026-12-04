@@ -418,6 +418,12 @@ export const demoFinanceApi: FinanceApi = {
     t!.fatora_path = `demo/${file.name}`;
     save();
   },
+  async removeFatora(txnId) {
+    const t = s().txns.find((x) => x.id === txnId);
+    if (!t || t.status === 'void') fail('not_found');
+    t!.fatora_path = null;
+    save();
+  },
   async openFile() { return null; },
   async editBankTransaction(tid, patch) {
     const u = me();
