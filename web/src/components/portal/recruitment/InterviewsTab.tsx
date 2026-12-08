@@ -25,8 +25,8 @@ export function InterviewsTab() {
   const [cycles, setCycles] = useState<Cycle[]>([]);
   const [weekStart, setWeekStart] = useState(() => cairoDay(new Date()));
   const [open, setOpen] = useState<InterviewSlot | null>(null);
-  // Each interviewer sees their own schedule; others are one tap away.
-  const [who, setWho] = useState<string>(me.id);
+  // The Chairman sees every team, a Curator their teams, an Executive their team.
+  const [who, setWho] = useState<string>('all');
   const load = useCallback(() => {
     recruitmentApi.listSlots().then(setSlots).catch(() => setSlots([]));
     recruitmentApi.listApplications().then(setApps).catch(() => {});
@@ -37,9 +37,10 @@ export function InterviewsTab() {
   const mine = manageableTeams(me, teams);
   const active = cycles.filter((c) => c.kind === 'associates' && new Date(c.closes_at).getTime() > Date.now() - 30 * DAY);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-  const people = useMemo(() => [...new Set((slots ?? []).flatMap((s) => s.interviewer_ids))].filter((id) => id !== me.id)
-    .sort((a, b) => memberName(a).localeCompare(memberName(b))), [slots, me.id, memberName]);
-  const shown = useMemo(() => (slots ?? []).filter((s) => who === 'all' || s.interviewer_ids.includes(who)), [slots, who]);
+  const mineIds = useMemo(() => new Set(mine.map((t) => t.id)), [mine]);
+  const visible = useMemo(() => (slots ?? []).filter((s) => mineIds.has(s.team_id)), [slots, mineIds]);
+  const shownTeams = mine.filter((t) => visible.some((s) => s.team_id === t.id));
+  const shown = useMemo(() => visible.filter((s) => who === 'all' || s.team_id === who), [visible, who]);
   const byDay = useMemo(() => {
     const m: Record<string, InterviewSlot[]> = {};
     for (const s of shown) (m[cairoDay(s.starts_at)] ??= []).push(s);
@@ -60,12 +61,15 @@ export function InterviewsTab() {
       <AvailabilitySettings cycles={active} teamIds={mine.map((t) => t.id)} onSaved={load} />
 
       <section className="grid gap-s3">
-        <div className="flex flex-wrap gap-s2" role="group" aria-label="Whose schedule">
-          {[{ id: me.id, name: 'My times' }, ...people.map((id) => ({ id, name: memberName(id) })), { id: 'all', name: 'Everyone' }].map((p) => (
-            <button key={p.id} type="button" aria-pressed={who === p.id} onClick={() => setWho(p.id)}
-              className={`px-s3 py-s1 text-body-sm border rounded-full ${who === p.id ? 'bg-ink text-surface border-ink font-semibold' : 'border-line-strong hover:bg-surface-2'}`}>{p.name}</button>
-          ))}
-        </div>
+        {shownTeams.length > 1 && (
+          <div className="flex flex-wrap gap-s2" role="group" aria-label="Team">
+            {[{ id: 'all', name: 'All teams' }, ...shownTeams].map((t) => (
+              <button key={t.id} type="button" className="bg-transparent border-0 p-0 cursor-pointer" aria-pressed={who === t.id} onClick={() => setWho(t.id)}>
+                <Chip kind={who === t.id ? 'ok' : 'soft'}>{t.name}</Chip>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-s3">
           <div className="flex flex-wrap gap-s2">
             <Chip kind="ok">{booked} booked</Chip>
