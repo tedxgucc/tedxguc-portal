@@ -1,10 +1,12 @@
 'use client';
 // Recruitment rounds (FR-4.1): the Chairman opens and closes them.
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, QrCode, Trash2 } from 'lucide-react';
+import QRCode from 'qrcode';
 import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '@/components/Toast';
 import { Button, Chip, EmptyState, Modal, Segmented, Skeleton, TextInput } from '@/components/ui';
 import { recruitmentApi } from '@/lib/api/phase2b';
+import { BASE_PATH } from '@/lib/env';
 import { fmtDate, fromLocalInput, toLocalInput } from '@/lib/format';
 import type { Cycle, CycleKind } from '@/lib/types';
 
@@ -34,6 +36,14 @@ export function RoundsTab() {
     } catch (e) { setDeleteError(e instanceof Error ? e.message : 'Could not delete this round. Please try again.'); }
     finally { setRemoving(false); }
   };
+  // The join page only opens from this link (or its QR code); it isn't in the site menu.
+  const joinQr = async (c: Cycle) => {
+    const url = `${location.origin}${BASE_PATH}/join/?r=${c.id}`;
+    try { await navigator.clipboard?.writeText(url); } catch { /* still download the QR */ }
+    const png = await QRCode.toDataURL(url, { margin: 2, width: 1024, errorCorrectionLevel: 'M' });
+    const a = document.createElement('a'); a.href = png; a.download = `TEDxGUC join QR - ${c.name}.png`; a.click();
+    toast('ok', 'Join link copied and QR downloaded.', 'Print the QR or post it. Only people with it can open the form.');
+  };
   return (
     <div className="grid gap-s4">
       <Button className="justify-self-start" onClick={() => setEditing('new')}><Plus aria-hidden="true" />New round</Button>
@@ -45,7 +55,7 @@ export function RoundsTab() {
                 <span className="font-semibold truncate">{c.name}</span>
                 <span className="text-caption text-ink-3">{c.kind === 'board' ? 'Board' : 'Associates'} · {fmtDate(c.opens_at)} – {fmtDate(c.closes_at)}{c.rejections_released_at ? ' · rejections sent' : ''}</span>
               </span>
-              <span className="flex flex-wrap items-center gap-s2">{state(c)}<button className="tx-iconbtn" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c)}><Pencil size={18} /></button><Button small variant="danger" aria-label={'Delete ' + c.name} onClick={() => { setDeleteError(null); setDeleting(c); }}><Trash2 size={16} aria-hidden="true" />Delete</Button></span>
+              <span className="flex flex-wrap items-center gap-s2">{state(c)}{c.kind === 'associates' && <Button small variant="secondary" onClick={() => joinQr(c)}><QrCode size={16} aria-hidden="true" />Join link + QR</Button>}<button className="tx-iconbtn" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c)}><Pencil size={18} /></button><Button small variant="danger" aria-label={'Delete ' + c.name} onClick={() => { setDeleteError(null); setDeleting(c); }}><Trash2 size={16} aria-hidden="true" />Delete</Button></span>
             </li>
           ))}
         </ul>

@@ -3,18 +3,17 @@
 // major, first-choice team and second preference. No account needed.
 import { Send } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Turnstile } from '@/components/Turnstile';
 import { useToast } from '@/components/Toast';
 import { Button, Check2, Select, TextArea, TextInput } from '@/components/ui';
 import { recruitmentApi } from '@/lib/api/phase2b';
 import { GUC_MAJORS } from '@/lib/recruitment';
-import type { Cycle, Position, Team } from '@/lib/types';
+import { fmtDate, fmtTime } from '@/lib/format';
+import type { Cycle, Position, SlotView, Team } from '@/lib/types';
 
 // Teams that reached their applicant limit can only be a second preference.
 export function ApplyForm({ cycle, positions, teams, full = [] }: { cycle: Cycle; positions: Position[]; teams: Team[]; full?: string[] }) {
-  const router = useRouter();
   const toast = useToast();
   const [f, setF] = useState({ name: '', gucId: '', email: '', phone: '+20 ', major: '', first: '', second: '' });
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -22,7 +21,8 @@ export function ApplyForm({ cycle, positions, teams, full = [] }: { cycle: Cycle
   const [captchaAttempt, setCaptchaAttempt] = useState(0);
   const [token, setToken] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [step, setStep] = useState<'teams' | 'form'>('teams');
+  const [step, setStep] = useState<'teams' | 'form' | 'slot'>('teams');
+  const [status, setStatus] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? '';
@@ -58,7 +58,7 @@ export function ApplyForm({ cycle, positions, teams, full = [] }: { cycle: Cycle
         team_ids: f.second === 'none' ? [f.first] : [f.first, f.second],
         answers: { ...answers, guc_id: f.gucId.trim(), major: f.major }, cv_path: null, consent, turnstile_token: token,
       });
-      router.push(`/join/status?t=${res.status_token}&new=1`);
+      setStatus(res.status_token); setStep('slot'); setBusy(false); window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (x) {
       setToken(undefined); setCaptchaAttempt((n) => n + 1);
       toast('bad', "That didn't send.", (x as Error).message);
@@ -66,18 +66,23 @@ export function ApplyForm({ cycle, positions, teams, full = [] }: { cycle: Cycle
     }
   };
 
+  if (step === 'slot') return <SlotStep token={status} team={teamName(f.first)} name={f.name.trim().split(' ')[0]} />;
+
   return (
     <form className="tx-card grid gap-s4 max-w-[720px]" onSubmit={submit} noValidate>
-      <p className="tx-label">{step === 'teams' ? 'Step 1 - Choose your team' : 'Step 2 - Your application'}</p>
+      <p className="tx-label">{step === 'teams' ? 'Step 1 of 3 · Choose your team' : 'Step 2 of 3 · About you'}</p>
       <p className="text-body-sm text-ink-3">One application per recruitment round. An email or phone number already used in this round cannot be used again, even after withdrawing.</p>
       {step === 'teams' ? <>
-        <div className="grid gap-s4">
-        <Select label="First choice team" value={f.first} error={errors.first} help={full.length ? "Full teams can still be your second preference." : undefined} onChange={(e) => setF((x) => ({ ...x, first: e.target.value, second: x.second === e.target.value ? '' : x.second }))}>
-          <option value="">Choose</option>
-          {open.map((p) => <option key={p.team_id} value={p.team_id} disabled={full.includes(p.team_id)}>{teamName(p.team_id)}{full.includes(p.team_id) ? ' (full)' : ''}</option>)}
-        </Select>
+        <div className="join-teams" role="group" aria-label="Choose your team">
+          {open.map((p) => {
+            const isFull = full.includes(p.team_id);
+            return <button key={p.team_id} type="button" disabled={isFull} className="join-team"
+              onClick={() => { setF((x) => ({ ...x, first: p.team_id, second: x.second === p.team_id ? '' : x.second })); setErrors({}); setStep('form'); }}>
+              <span>{teamName(p.team_id)}</span>{isFull && <small>Full</small>}
+            </button>;
+          })}
         </div>
-        <Button type="submit" block>Continue to application</Button>
+        {errors.first && <p className="tx-help text-bad" role="alert">{errors.first}</p>}
       </> : <>
       <p className="text-body-sm text-ink-2">{teamName(f.first)}{f.second && f.second !== 'none' ? ' - Second preference: ' + teamName(f.second) : ''}</p>
       <div><Button type="button" small variant="ghost" onClick={() => setStep('teams')}>Change first-choice team</Button></div>
@@ -117,5 +122,65 @@ export function ApplyForm({ cycle, positions, teams, full = [] }: { cycle: Cycle
       <Button type="submit" block loading={busy}><Send aria-hidden="true" />Continue to interview times</Button>
       </>}
     </form>
+  );
+}
+
+// Step 3: pick a day, then a time, then confirm. A confirmation pops up and
+// the email (with every detail and the interview QR) follows.
+function SlotStep({ token, team, name }: { token: string; team: string; name: string }) {
+  const toast = useToast();
+  const [slots, setSlots] = useState<SlotView[] | null>(null);
+  const [day, setDay] = useState('');
+  const [pick, setPick] = useState<SlotView | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<SlotView | null>(null);
+  const load = () => recruitmentApi.getApplication(token).then((a) => setSlots(a?.open_slots ?? [])).catch(() => setSlots([]));
+  useEffect(() => { load(); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dayKey = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+  const days = useMemo(() => {
+    const m = new Map<string, SlotView[]>();
+    const seen = new Set<string>();
+    for (const s of slots ?? []) { if (seen.has(s.starts_at)) continue; seen.add(s.starts_at); const k = dayKey(s.starts_at); m.set(k, [...(m.get(k) ?? []), s]); }
+    return [...m.entries()];
+  }, [slots]);
+  const book = async () => {
+    if (!pick) return;
+    setBusy(true);
+    try { await recruitmentApi.bookSlot(token, pick.slot_id); setDone(pick); }
+    catch (e) { toast('bad', 'That time was just taken.', (e as Error).message); setPick(null); load(); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="tx-card grid gap-s4">
+      <p className="tx-label">Step 3 of 3 · Your interview with {team}</p>
+      {slots === null ? <p className="text-ink-2">Loading the times…</p> : !days.length ? (
+        <p className="text-ink-2">Your application is in. There are no free interview times yet; we sent you an email with a link to book one as soon as times open.</p>
+      ) : <>
+        <div className="grid gap-s2">
+          <span className="font-semibold">Pick a day</span>
+          <div className="join-chips">{days.map(([k, list]) => <button key={k} type="button" aria-pressed={day === k} className={'join-chip' + (day === k ? ' is-on' : '')} onClick={() => { setDay(k); setPick(null); }}>{fmtDate(list[0].starts_at)}<small>{list.length} time{list.length > 1 ? 's' : ''}</small></button>)}</div>
+        </div>
+        {day && <div className="grid gap-s2">
+          <span className="font-semibold">Pick a time</span>
+          <div className="join-chips">{days.find(([k]) => k === day)?.[1].map((s) => <button key={s.slot_id} type="button" aria-pressed={pick?.slot_id === s.slot_id} className={'join-chip' + (pick?.slot_id === s.slot_id ? ' is-on' : '')} onClick={() => setPick(s)}>{fmtTime(s.starts_at)}</button>)}</div>
+        </div>}
+        <Button block disabled={!pick} loading={busy} onClick={book}>{pick ? `Book ${fmtDate(pick.starts_at)} at ${fmtTime(pick.starts_at)}` : 'Pick a day and a time'}</Button>
+      </>}
+      {done && (
+        <div className="orient-pop" role="dialog" aria-modal="true" aria-labelledby="join-pop-t">
+          <div className="orient-pop__card">
+            <div className="orient-pop__dot" aria-hidden="true"><svg viewBox="0 0 24 24" width="44" height="44"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
+            <p className="orient-pop__k">Interview · {team}</p>
+            <h2 id="join-pop-t" className="orient-pop__t">You’re in, {name}</h2>
+            <div className="orient-pop__when">
+              <div><span>Day</span><b>{fmtDate(done.starts_at)}</b></div>
+              <div><span>Time</span><b>{fmtTime(done.starts_at)}–{fmtTime(done.ends_at)}</b></div>
+              {done.location && <div><span>Place</span><b>{done.location}</b></div>}
+            </div>
+            <p className="orient-pop__note">Check your email: we sent all your details and a QR code. Show it at your interview.</p>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

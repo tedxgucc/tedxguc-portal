@@ -86,6 +86,19 @@ async function ticketAttachments(t: TicketDetails, code: string): Promise<{ art:
   catch (e) { console.error('Ticket image failed, sending the plain QR', e); return { art: false, files: [await qrAttachment(code)] }; }
 }
 
+// Interview booked from the QR join page: every detail, plus a QR the board
+// scans (plain text, readable by any phone camera) to see who, which team and when.
+export async function sendInterviewBooked(to: string, d: { name: string; team: string; second: string | null; when: string; location: string | null; guc_id: string; major: string; phone: string | null }) {
+  const qrText = ['TEDxGUC interview', `Name: ${d.name}`, `Team: ${d.team}`, `When: ${d.when}`, `GUC ID: ${d.guc_id}`].join('
+');
+  const details: [string, string][] = [['Team', d.team], ['Second preference', d.second ?? 'None'], ['Interview', d.when], ...(d.location ? [['Place', d.location] as [string, string]] : []),
+    ['Name', d.name], ['GUC ID', d.guc_id], ['Major', d.major], ['Email', to], ...(d.phone ? [['Phone', d.phone] as [string, string]] : [])];
+  const mail = layout({ kicker: 'TEDxGUC recruitment', title: `You're in, ${d.name.split(' ')[0]}`, preheader: `Your ${d.team} interview: ${d.when}`,
+    intro: [`Your interview with ${d.team} is booked. Show this QR code when you arrive.`], details,
+    qr: { cid: 'ticket-qr', alt: `Interview QR for ${d.name}`, caption: 'Show this at your interview. Tip: screenshot it.' } });
+  await send(to, `Your TEDxGUC interview: ${d.team}, ${d.when}`, mail.html, mail.text, [await qrAttachment(qrText, 'interview-qr.png')]);
+}
+
 // Event tickets
 export async function sendTicket(t: TicketDetails & { ticket_code: string }, token?: string) {
   const { art, files } = await ticketAttachments(t, t.ticket_code);

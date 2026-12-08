@@ -325,8 +325,8 @@ export const demoRecruitmentApi: RecruitmentApi = {
     for (const slot of slots) {
       if (Date.parse(slot.starts_at) <= Date.now() || Date.parse(slot.ends_at) <= Date.parse(slot.starts_at)) fail('invalid_interview_time');
       if (s().slots.some((x) => x.team_id === teamId && x.cycle_id === cycleId && x.starts_at === slot.starts_at && x.ends_at === slot.ends_at && x.interviewer_ids.includes(u.id))) { skipped++; continue; }
-      if ([...s().slots, ...pending].some((x) => x.interviewer_ids.includes(u.id) && x.starts_at < slot.ends_at && x.ends_at > slot.starts_at)) fail('interview_time_conflict', 'An interview already overlaps these hours. Adjust the time range.');
-      pending.push({ ...slot, cycle_id: cycleId, team_id: teamId, id: rid('s'), location: schedule.location || null, interviewer_ids: [u.id], application_id: null });
+      if ([...s().slots, ...pending].some((x) => x.interviewer_ids.includes(u.id) && x.starts_at < slot.ends_at && x.ends_at > slot.starts_at && !(x.starts_at === slot.starts_at && x.ends_at === slot.ends_at))) fail('interview_time_conflict', 'An interview already overlaps these hours. Adjust the time range.');
+      for (let n = 0; n < Math.min(2, Math.max(1, slot.capacity ?? 1)); n++) pending.push({ starts_at: slot.starts_at, ends_at: slot.ends_at, cycle_id: cycleId, team_id: teamId, id: rid('s'), location: schedule.location || null, interviewer_ids: [u.id], application_id: null });
     }
     s().slots.push(...pending);
     (s().availability ??= {})[`${u.id}:${cycleId}:${teamId}`] = structuredClone(schedule);

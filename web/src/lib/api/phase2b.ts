@@ -51,7 +51,7 @@ export interface RecruitmentApi {
   listSlots(): Promise<InterviewSlot[]>;
   addSlot(input: SlotInput): Promise<void>;
   getAvailability(cycleId: string, teamId: string): Promise<InterviewAvailability | null>;
-  saveAvailability(cycleId: string, teamId: string, schedule: InterviewAvailability, slots: { starts_at: string; ends_at: string }[]): Promise<{ added: number; skipped: number }>;
+  saveAvailability(cycleId: string, teamId: string, schedule: InterviewAvailability, slots: { starts_at: string; ends_at: string; capacity?: number }[]): Promise<{ added: number; skipped: number }>;
   deleteSlot(id: string): Promise<void>;
   listScores(applicationId: string): Promise<InterviewScore[]>;
   saveScore(applicationId: string, score: number, notes: string): Promise<void>;
@@ -165,7 +165,8 @@ const liveRecruitment: RecruitmentApi = {
     return run(db().rpc('get_application_by_token', { p_status_token: token }));
   },
   async bookSlot(token, slotId) {
-    await run(db().rpc('book_interview_slot', { p_status_token: token, p_slot_id: slotId }));
+    // Through the server so the applicant gets the confirmation email with the interview QR.
+    await invoke('public-forms', { action: 'book_interview', status_token: token, slot_id: slotId });
   },
   async withdraw(token) {
     await run(db().rpc('withdraw_application', { p_status_token: token }));

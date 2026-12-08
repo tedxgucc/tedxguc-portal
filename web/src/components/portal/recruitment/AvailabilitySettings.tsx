@@ -67,7 +67,7 @@ export function AvailabilitySettings({ cycles, teamIds, onSaved }: { cycles: Cyc
     if (preview.error) { setError(preview.error); return; }
     setBusy(true); setError(null);
     try {
-      const result = await recruitmentApi.saveAvailability(cycleId, teamId, draft, publish ? preview.slots : []);
+      const result = await recruitmentApi.saveAvailability(cycleId, teamId, draft, publish ? preview.slots.map((x) => ({ ...x, capacity: draft.perSlot ?? 1 })) : []);
       toast('ok', publish ? `${result.added} interview slots published.` : 'Availability saved.', publish ? `${result.skipped} existing slots kept. Invited applicants can book the new times.` : 'Your weekly hours and date-specific changes are saved.');
       onSaved();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -80,6 +80,8 @@ export function AvailabilitySettings({ cycles, teamIds, onSaved }: { cycles: Cyc
       <Select label="Recruitment round" disabled={busy} value={cycleId} onChange={(e) => setCycleId(e.target.value)}>{cycles.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
       <Select label="Team" disabled={busy} value={teamId} onChange={(e) => setTeamId(e.target.value)}>{teamIds.map((id) => <option key={id} value={id}>{team(id)?.name}</option>)}</Select>
     </div>
+    {!loading && !loadError && <QuickAdd cycleId={cycleId} teamId={teamId} draft={draft} onDone={onSaved} />}
+    <details className="grid gap-s5"><summary className="font-semibold cursor-pointer">Weekly hours and more options</summary>
     {loading ? <Skeleton h={320} /> : loadError ? <div role="alert" className="grid gap-s3"><p className="text-body-sm">Scheduling settings could not load. Existing interview bookings are still listed below.</p><p className="tx-help">{loadError}</p><div><Button small variant="secondary" onClick={() => setRetry((n) => n + 1)}>Retry</Button></div></div> : <>
       <div className="grid gap-s6 xl:grid-cols-2">
         <div className="grid gap-s3 content-start">
@@ -99,20 +101,55 @@ export function AvailabilitySettings({ cycles, teamIds, onSaved }: { cycles: Cyc
           </div>)}
         </div>
       </div>
-      <div className="grid gap-s3 sm:grid-cols-2 lg:grid-cols-4 border-t border-line pt-s4">
+      <div className="grid gap-s3 sm:grid-cols-2 lg:grid-cols-5 border-t border-line pt-s4">
         <TextInput label="Publish from" type="date" value={draft.firstDate} disabled={busy} onChange={(e) => patch({ firstDate: e.target.value })} />
         <TextInput label="Publish through" type="date" value={draft.lastDate} disabled={busy} onChange={(e) => patch({ lastDate: e.target.value })} />
         <Select label="Interview length" value={draft.duration} disabled={busy} onChange={(e) => patch({ duration: Number(e.target.value) })}>{[15, 20, 30, 45, 60].map((n) => <option key={n} value={n}>{n} minutes</option>)}</Select>
+        <Select label="Students per slot" value={draft.perSlot ?? 1} disabled={busy} onChange={(e) => patch({ perSlot: Number(e.target.value) })}><option value={1}>1 student</option><option value={2}>2 students at once</option></Select>
         <Select label="Break between" value={draft.gap} disabled={busy} onChange={(e) => patch({ gap: Number(e.target.value) })}>{[0, 5, 10, 15].map((n) => <option key={n} value={n}>{n ? `${n} minutes` : 'No break'}</option>)}</Select>
-        <div className="sm:col-span-2 lg:col-span-4"><TextInput label="Room or meeting link" value={draft.location} disabled={busy} onChange={(e) => patch({ location: e.target.value })} placeholder="C3.201 or a Meet link" /></div>
+        <div className="sm:col-span-2 lg:col-span-5"><TextInput label="Room or meeting link" value={draft.location} disabled={busy} onChange={(e) => patch({ location: e.target.value })} placeholder="C3.201 or a Meet link" /></div>
       </div>
       {preview.error ? <p className="tx-help" role="alert">{preview.error}</p> : <div className="grid gap-s2"><h3 className="h4">Slot preview · {preview.slots.length}</h3>{!preview.slots.length ? <p className="text-body-sm text-ink-3">Add hours on a weekday or a specific date to create future slots.</p> : <div className="max-h-[240px] overflow-y-auto grid gap-s2">{previewDays.map(([day, times]) => <p key={day} className="text-body-sm"><b>{fmtDate(`${day}T12:00:00Z`)}</b> · {times.length} slots · {times.slice(0, 4).map((s) => fmtTime(s.starts_at)).join(', ')}{times.length > 4 ? '…' : ''}</p>)}</div>}</div>}
       <p className="text-body-sm text-ink-3">Publishing adds new slots. Existing slots and booked interviews stay in place. Remove unwanted free slots from the schedule below.</p>
       {error && <p className="tx-help" role="alert">{error}</p>}
       <div className="flex flex-wrap gap-s2"><Button variant="secondary" loading={busy} disabled={!!preview.error} onClick={() => save(false)}>Save hours</Button><Button loading={busy} disabled={!!preview.error || !preview.slots.length} onClick={() => save(true)}><Plus size={16} />Publish {preview.slots.length} slots</Button></div>
     </>}
+    </details>
     <Modal open={copyDay !== null} title={copyDay !== null ? `Copy ${WEEKDAYS[copyDay]} hours` : ''} onClose={() => setCopyDay(null)} actions={<><Button variant="secondary" onClick={() => setCopyDay(null)}>Cancel</Button><Button disabled={!copyTargets.length} onClick={() => { if (copyDay === null) return; patch({ weekly: draft.weekly.map((ranges, i) => copyTargets.includes(i) ? draft.weekly[copyDay].map((r) => ({ ...r })) : ranges) }); setCopyDay(null); }}>Copy hours</Button></>}>
       <p className="text-body-sm text-ink-2 mb-s3">Replace hours on the selected days.</p><div className="grid gap-s2">{WEEKDAYS.map((day, i) => i !== copyDay && <Check2 key={day} label={day} checked={copyTargets.includes(i)} onChange={(e) => setCopyTargets((ids) => e.target.checked ? [...ids, i] : ids.filter((id) => id !== i))} />)}</div>
     </Modal>
   </section>;
+}
+
+// The quick way: one date, a from–to window, length and students per slot.
+function QuickAdd({ cycleId, teamId, draft, onDone }: { cycleId: string; teamId: string; draft: InterviewAvailability; onDone: () => void }) {
+  const toast = useToast();
+  const [q, setQ] = useState({ date: cairoDay(new Date()), from: '12:00', to: '15:00', duration: draft.duration || 20, perSlot: draft.perSlot ?? 1, location: draft.location });
+  const [busy, setBusy] = useState(false);
+  const slots = useMemo(() => {
+    try {
+      return availabilitySlots({ ...defaultAvailability(q.date), firstDate: q.date, lastDate: q.date, duration: q.duration, gap: 0, overrides: [{ date: q.date, ranges: [{ from: q.from, to: q.to }] }] }, fromLocalInput);
+    } catch { return []; }
+  }, [q]);
+  const add = async () => {
+    setBusy(true);
+    try {
+      const r = await recruitmentApi.saveAvailability(cycleId, teamId, { ...draft, location: q.location }, slots.map((x) => ({ ...x, capacity: q.perSlot })));
+      toast('ok', `${slots.length} interview time${slots.length === 1 ? '' : 's'} added.`, q.perSlot === 2 ? `Each takes 2 students (${r.added} seats).` : undefined);
+      onDone();
+    } catch (e) { toast('bad', 'Couldn’t add them.', (e as Error).message); } finally { setBusy(false); }
+  };
+  return <div className="grid gap-s3 border border-line rounded-[14px] p-s4">
+    <h3 className="h4">Quick add</h3>
+    <div className="grid gap-s3 sm:grid-cols-3 lg:grid-cols-6">
+      <TextInput label="Date" type="date" value={q.date} onChange={(e) => setQ({ ...q, date: e.target.value })} />
+      <TextInput label="From" type="time" value={q.from} onChange={(e) => setQ({ ...q, from: e.target.value })} />
+      <TextInput label="To" type="time" value={q.to} onChange={(e) => setQ({ ...q, to: e.target.value })} />
+      <Select label="Each interview" value={q.duration} onChange={(e) => setQ({ ...q, duration: Number(e.target.value) })}>{[15, 20, 30, 45, 60].map((n) => <option key={n} value={n}>{n} min</option>)}</Select>
+      <Select label="Students per slot" value={q.perSlot} onChange={(e) => setQ({ ...q, perSlot: Number(e.target.value) })}><option value={1}>1</option><option value={2}>2 at once</option></Select>
+      <TextInput label="Room" value={q.location} onChange={(e) => setQ({ ...q, location: e.target.value })} placeholder="C3.201" />
+    </div>
+    <p className="text-body-sm text-ink-3">{slots.length ? `${slots.length} times: ${slots.slice(0, 6).map((x) => fmtTime(x.starts_at)).join(', ')}${slots.length > 6 ? '…' : ''}` : 'Pick a future date and an end time after the start.'}</p>
+    <div><Button loading={busy} disabled={!slots.length} onClick={add}><Plus size={16} aria-hidden="true" />Add {slots.length || ''} interview times</Button></div>
+  </div>;
 }

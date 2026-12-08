@@ -467,3 +467,15 @@ label.orient-team:has(input:focus-visible) { outline: 2px solid #e62b1e; outline
   .home-orient__gl { display: inline; }
   .home-orient__go { grid-column: 1 / -1; width: 100%; height: 48px; border-radius: 999px; padding: 0 20px; font-size: 16px; }
 }
+
+/* QR join page: big team buttons, then day/time chips. */
+.join-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 10px; }
+.join-team { display: grid; gap: 2px; align-content: center; min-height: 72px; padding: 14px 16px; border-radius: 16px; border: 1.5px solid var(--line-strong, var(--line)); background: var(--surface-1); color: var(--ink); font: 700 16px/1.25 var(--font-sans); text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s, transform .15s; }
+.join-team:hover:not(:disabled) { border-color: #e62b1e; transform: translateY(-1px); }
+.join-team:disabled { opacity: .45; cursor: not-allowed; }
+.join-team small { font-weight: 500; font-size: 12px; color: var(--ink-3); }
+.join-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.join-chip { display: grid; gap: 2px; padding: 10px 16px; border-radius: 12px; border: 1.5px solid var(--line-strong, var(--line)); background: transparent; color: inherit; font: 600 15px/1.2 var(--font-sans); cursor: pointer; text-align: left; }
+.join-chip small { font-weight: 400; font-size: 12px; color: var(--ink-3); }
+.join-chip.is-on { background: #e62b1e; border-color: #e62b1e; color: #fff; }
+.join-chip.is-on small { color: #fff; opacity: .85; }

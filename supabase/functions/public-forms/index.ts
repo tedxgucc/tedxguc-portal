@@ -27,7 +27,7 @@ import { clientIp, fromDbError, handle, HttpError, json } from '../_shared/http.
 import { verifyTurnstile } from '../_shared/turnstile.ts';
 import { registrationErrors, cleanRegistrationAnswers, guestTypeFor } from '../_shared/event-registration.ts';
 import {
-  sendApplicationNotice, sendPersonal, sendPlain, sendStatusLink, sendTicket, sendWaitlisted,
+  sendApplicationNotice, sendInterviewBooked, sendPersonal, sendPlain, sendStatusLink, sendTicket, sendWaitlisted,
 } from '../_shared/email.ts';
 import { sendNotice } from '../_shared/email.ts';
 import { passwordCode } from '../_shared/auth-links.ts';
@@ -173,6 +173,29 @@ Deno.serve(handle(async (req) => {
       if (error) throw fromDbError(error);
       await sendApplicationNotice({ ...data, stage: 'applied' }, data.status_token);
       return json({ ok: true, status_token: data.status_token });
+    }
+
+    // The QR join page books right after applying, then emails every detail with a QR.
+    case 'book_interview': {
+      const token = str(body.status_token, 100);
+      if (!/^[0-9a-f]{64}$/.test(token)) throw new HttpError(400, 'invalid_request', 'Something is missing. Please try again.');
+      const slotId = str(body.slot_id, 64);
+      if (!uuidRe.test(slotId)) throw new HttpError(400, 'invalid_request', 'Pick a time.');
+      const { data: b, error } = await admin.rpc('book_interview_slot', { p_status_token: token, p_slot_id: slotId });
+      if (error) throw fromDbError(error);
+      const { data: s } = await admin.from('interview_slots').select('starts_at, ends_at, location, team_id, application_id').eq('id', b.slot_id).single();
+      const { data: a } = await admin.from('applications').select('applicant_name, applicant_email, applicant_phone, team_choices, answers').eq('id', s?.application_id).single();
+      if (s && a) {
+        const { data: teams } = await admin.from('teams').select('id, name').in('id', a.team_choices);
+        const nameOf = (id: string) => teams?.find((t) => t.id === id)?.name ?? '';
+        const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', ...o });
+        const when = `${fmt(s.starts_at, { weekday: 'long', day: 'numeric', month: 'long' })}, ${fmt(s.starts_at, { hour: '2-digit', minute: '2-digit' })}–${fmt(s.ends_at, { hour: '2-digit', minute: '2-digit' })}`;
+        await sendInterviewBooked(a.applicant_email, {
+          name: a.applicant_name, team: nameOf(s.team_id), second: a.team_choices[1] ? nameOf(a.team_choices[1]) : null, when, location: s.location,
+          guc_id: String(a.answers?.guc_id ?? ''), major: String(a.answers?.major ?? ''), phone: a.applicant_phone,
+        }).catch((e) => console.error('interview email', e));
+      }
+      return json({ ok: true, starts_at: b.starts_at, ends_at: b.ends_at, location: b.location });
     }
 
     case 'password_reset': {

@@ -3,6 +3,8 @@ export type InterviewAvailability = {
   weekly: TimeRange[][];
   overrides: { date: string; ranges: TimeRange[] }[];
   firstDate: string; lastDate: string; duration: number; gap: number; location: string;
+  /** Applicants per time slot: 1, or 2 for two interviews at once. */
+  perSlot?: number;
 };
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY = 86400_000;
