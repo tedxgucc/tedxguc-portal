@@ -51,7 +51,7 @@ export interface RecruitmentApi {
   listSlots(): Promise<InterviewSlot[]>;
   addSlot(input: SlotInput): Promise<void>;
   getAvailability(cycleId: string, teamId: string): Promise<InterviewAvailability | null>;
-  saveAvailability(cycleId: string, teamId: string, schedule: InterviewAvailability, slots: { starts_at: string; ends_at: string; capacity?: number }[]): Promise<{ added: number; skipped: number }>;
+  saveAvailability(cycleId: string, teamId: string, schedule: InterviewAvailability, slots: { starts_at: string; ends_at: string; capacity?: number; bookable_from?: string | null }[]): Promise<{ added: number; skipped: number }>;
   deleteSlot(id: string): Promise<void>;
   listScores(applicationId: string): Promise<InterviewScore[]>;
   saveScore(applicationId: string, score: number, notes: string): Promise<void>;

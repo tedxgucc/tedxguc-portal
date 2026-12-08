@@ -124,7 +124,7 @@ export function AvailabilitySettings({ cycles, teamIds, onSaved }: { cycles: Cyc
 // The quick way: one date, a from–to window, length and students per slot.
 function QuickAdd({ cycleId, teamId, draft, onDone }: { cycleId: string; teamId: string; draft: InterviewAvailability; onDone: () => void }) {
   const toast = useToast();
-  const [q, setQ] = useState({ date: cairoDay(new Date()), from: '12:00', to: '15:00', duration: draft.duration || 20, perSlot: draft.perSlot ?? 1, location: draft.location });
+  const [q, setQ] = useState({ date: cairoDay(new Date()), from: '12:00', to: '15:00', duration: draft.duration || 20, perSlot: draft.perSlot ?? 1, location: draft.location, release: 'now' as 'now' | 'half', later: '' });
   const [busy, setBusy] = useState(false);
   const slots = useMemo(() => {
     try {
@@ -132,10 +132,11 @@ function QuickAdd({ cycleId, teamId, draft, onDone }: { cycleId: string; teamId:
     } catch { return []; }
   }, [q]);
   const add = async () => {
+    if (q.release === 'half' && !q.later) { toast('bad', 'Pick when the second half opens.'); return; }
     setBusy(true);
     try {
-      const r = await recruitmentApi.saveAvailability(cycleId, teamId, { ...draft, location: q.location }, slots.map((x) => ({ ...x, capacity: q.perSlot })));
-      toast('ok', `${slots.length} interview time${slots.length === 1 ? '' : 's'} added.`, q.perSlot === 2 ? `Each takes 2 students (${r.added} seats).` : undefined);
+      const r = await recruitmentApi.saveAvailability(cycleId, teamId, { ...draft, location: q.location }, slots.map((x, i) => ({ ...x, capacity: q.perSlot, bookable_from: q.release === 'half' && i % 2 === 1 ? fromLocalInput(q.later) : null })));
+      toast('ok', `${slots.length} interview time${slots.length === 1 ? '' : 's'} added.`, [q.perSlot === 2 ? `Each takes 2 students (${r.added} seats).` : '', q.release === 'half' ? `Half open now; the other half opens ${q.later.replace('T', ' at ')}.` : ''].filter(Boolean).join(' ') || undefined);
       onDone();
     } catch (e) { toast('bad', 'Couldn’t add them.', (e as Error).message); } finally { setBusy(false); }
   };
@@ -148,6 +149,10 @@ function QuickAdd({ cycleId, teamId, draft, onDone }: { cycleId: string; teamId:
       <Select label="Each interview" value={q.duration} onChange={(e) => setQ({ ...q, duration: Number(e.target.value) })}>{[15, 20, 30, 45, 60].map((n) => <option key={n} value={n}>{n} min</option>)}</Select>
       <Select label="Students per slot" value={q.perSlot} onChange={(e) => setQ({ ...q, perSlot: Number(e.target.value) })}><option value={1}>1</option><option value={2}>2 at once</option></Select>
       <TextInput label="Room" value={q.location} onChange={(e) => setQ({ ...q, location: e.target.value })} placeholder="C3.201" />
+    </div>
+    <div className="grid gap-s3 sm:grid-cols-2 lg:grid-cols-3">
+      <Select label="Students can book" value={q.release} onChange={(e) => setQ({ ...q, release: e.target.value as 'now' | 'half' })}><option value="now">All times now</option><option value="half">Half now, half later</option></Select>
+      {q.release === 'half' && <TextInput label="Second half opens" type="datetime-local" value={q.later} onChange={(e) => setQ({ ...q, later: e.target.value })} help="Every other time opens then, so both halves cover the whole day." />}
     </div>
     <p className="text-body-sm text-ink-3">{slots.length ? `${slots.length} times: ${slots.slice(0, 6).map((x) => fmtTime(x.starts_at)).join(', ')}${slots.length > 6 ? '…' : ''}` : 'Pick a future date and an end time after the start.'}</p>
     <div><Button loading={busy} disabled={!slots.length} onClick={add}><Plus size={16} aria-hidden="true" />Add {slots.length || ''} interview times</Button></div>
