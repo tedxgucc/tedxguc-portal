@@ -112,6 +112,13 @@ Deno.serve(handle(async (req) => {
       return json({ ok: true, emailed: data.length, held_back: ids.length - data.length });
     }
 
+    case 'delete_application': {
+      const { data: cv, error } = await db.rpc('delete_application', { p_id: s('application_id') });
+      if (error) throw fromDbError(error);
+      if (cv) await admin.storage.from('applications').remove([cv]).catch((e) => console.error('cv remove', e));
+      return json({ ok: true });
+    }
+
     case 'release_rejections': {
       const { data, error } = await db.rpc('release_rejections', { p_cycle_id: s('cycle_id') });
       if (error) throw fromDbError(error);

@@ -44,6 +44,7 @@ export interface RecruitmentApi {
   listApplications(): Promise<Application[]>;
   setStage(ids: string[], stage: Exclude<Stage, 'accepted' | 'withdrawn'>): Promise<{ emailed: number; held_back: number }>;
   releaseRejections(cycleId: string): Promise<number>;
+  deleteApplication(id: string): Promise<void>;
   accept(applicationId: string, teamId: string): Promise<{ team: string }>;
   decisionContext(applicationId: string): Promise<ApplicationDecisionContext>;
   refer(applicationId: string, teamId: string, notes: string): Promise<void>;
@@ -178,6 +179,7 @@ const liveRecruitment: RecruitmentApi = {
     return rows.map((a) => ({ ...a, referred_team_ids: (referrals.data ?? []).filter((r) => r.application_id === a.id).map((r) => r.to_team_id) }));
   },
   setStage: (ids, stage) => invoke('staff-actions', { action: 'application_stage', application_ids: ids, stage }),
+  async deleteApplication(id) { await invoke('staff-actions', { action: 'delete_application', application_id: id }); },
   async releaseRejections(cycleId) {
     return (await invoke<{ emailed: number }>('staff-actions', { action: 'release_rejections', cycle_id: cycleId })).emailed;
   },

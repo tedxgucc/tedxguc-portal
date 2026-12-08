@@ -46,6 +46,7 @@ const dbErrors: Record<string, [number, string]> = {
   already_registered: [409, 'This email is already registered. Use "Resend my ticket" to get it again.'],
   invalid_email: [400, 'Please enter a valid email address.'],
   invalid_major: [400, 'Pick your major from the list.'],
+  already_accepted: [409, 'This applicant is already accepted and is a member now. Remove them from the team instead.'],
   invalid_name: [400, 'Please enter your name.'],
   not_found: [404, 'We could not find that registration.'],
   already_cancelled: [409, 'This registration was already cancelled.'],

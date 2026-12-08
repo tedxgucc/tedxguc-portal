@@ -2,7 +2,7 @@
 // Pipeline (FR-4.3, 4.4, 4.5, 4.6): Applied → Screened → Interview → Accepted / Rejected.
 // Curators and the Chairman move stages; Executives accept applicants
 // into their own team and send reallocation referrals.
-import { Check, ExternalLink, FileText, Send, Star, UserCheck, X } from 'lucide-react';
+import { Check, ExternalLink, FileText, Send, Star, Trash2, UserCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePortal } from '@/components/portal/PortalContext';
 import { useToast } from '@/components/Toast';
@@ -195,6 +195,12 @@ function ApplicantSheet({ app, positions, decides, onClose, onChanged, onMove }:
     } catch (e) { toast('bad', 'That did not save.', (e as Error).message); }
     finally { setSaving(false); }
   };
+  const remove = async () => {
+    if (!confirm(`Delete ${app.applicant_name}'s application? Their answers, scores and interview time are removed. This can't be undone.`)) return;
+    setSaving(true);
+    try { await recruitmentApi.deleteApplication(app.id); toast('ok', 'Application deleted.'); onClose(); onChanged(); }
+    catch (e) { toast('bad', 'Couldn’t delete it.', (e as Error).message); } finally { setSaving(false); }
+  };
   const openCv = async () => {
     if (!app.cv_path) return;
     const url = await recruitmentApi.cvUrl(app.cv_path);
@@ -264,6 +270,11 @@ function ApplicantSheet({ app, positions, decides, onClose, onChanged, onMove }:
           </section>
         )}
       </div>
+      {(me.role === 'chairman' || decides) && app.stage !== 'accepted' && (
+        <div className="border-t border-line pt-s4 mt-s4">
+          <Button variant="danger" small loading={saving} onClick={remove}><Trash2 size={16} aria-hidden="true" />Delete application</Button>
+        </div>
+      )}
     </Modal>
   );
 }

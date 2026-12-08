@@ -259,6 +259,13 @@ export const demoRecruitmentApi: RecruitmentApi = {
     save();
     return { emailed, held_back: ids.length - emailed };
   },
+  async deleteApplication(id) {
+    const st = s(); const a = st.apps.find((x) => x.id === id);
+    if (!a) fail('not_found');
+    if (a!.stage === 'accepted') fail('already_accepted', 'This applicant is already accepted and is a member now.');
+    st.slots.forEach((x) => { if (x.application_id === id) x.application_id = null; });
+    st.apps = st.apps.filter((x) => x.id !== id); save();
+  },
   async releaseRejections(cycleId) {
     const u = me();
     if (!['chairman', 'curator'].includes(u.role ?? '')) fail('not_allowed');
