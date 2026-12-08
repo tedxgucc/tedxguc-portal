@@ -78,7 +78,7 @@ export function ApplyForm({ cycle, positions, teams, full = [] }: { cycle: Cycle
             const isFull = full.includes(p.team_id);
             return <button key={p.team_id} type="button" disabled={isFull} className="join-team"
               onClick={() => { setF((x) => ({ ...x, first: p.team_id, second: x.second === p.team_id ? '' : x.second })); setErrors({}); setStep('form'); }}>
-              <span>{teamName(p.team_id)}</span>{isFull && <small>Full</small>}
+              <span>{teamName(p.team_id)}</span>{isFull && <small>No interview times left</small>}
             </button>;
           })}
         </div>

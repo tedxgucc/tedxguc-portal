@@ -13,6 +13,7 @@ import { INSTAGRAM_URL } from '@/lib/env';
 import { fmtDate } from '@/lib/format';
 import { PageLoading } from '@/lib/useLoad';
 import { usePublicData } from '@/lib/usePublicData';
+import type { Position } from '@/lib/types';
 import { ApplyForm } from './ApplyForm';
 
 export default function JoinPage() {
@@ -26,24 +27,25 @@ function JoinInner() {
     const [teams, cycles] = await Promise.all([api.listTeams(), recruitmentApi.listCycles()]);
     const now = Date.now();
     const open = cycles.find((c) => c.id === round && c.kind === 'associates' && Date.parse(c.opens_at) <= now && Date.parse(c.closes_at) >= now) ?? null;
-    const positions = open ? (await recruitmentApi.listPositions(open.id)).filter((p) => p.is_open) : [];
-    const fill = open ? await recruitmentApi.positionFill(open.id).catch(() => []) : [];
-    return { teams, open, positions, fill };
+    // Every team can be a second preference; only teams with free interview times can be the first choice.
+    const openIds = open ? await recruitmentApi.openTeams(open.id).catch(() => [] as string[]) : [];
+    const positions: Position[] = open ? teams.map((t) => ({ id: t.id, cycle_id: open.id, team_id: t.id, seats: null, description: null, questions: [], is_open: true })) : [];
+    return { teams, open, positions, openIds };
   });
   if (round && !d && error) return <div className="public-container pt-s7"><DataNotice message={error} retry={reload} loading={loading} /></div>;
   if (round && !d) return <PageLoading />;
-  const open = d?.open && d.positions.length ? d.open : null;
+  const open = d?.open && d.openIds.length ? d.open : null;
 
   return (
     <div className="mx-auto max-w-[880px] px-s4 md:px-s6 pt-s7 grid gap-s6">
       <PageTitle label={open ? `Recruitment · closes ${fmtDate(open.closes_at)}` : 'Recruitment'} title="Join TEDxGUC" />
       {open && d ? (
-        <ApplyForm cycle={open} positions={d.positions} teams={d.teams} full={d.fill.filter((x) => x.is_full).map((x) => x.team_id)} />
+        <ApplyForm cycle={open} positions={d.positions} teams={d.teams} full={d.teams.filter((t) => !d.openIds.includes(t.id)).map((t) => t.id)} />
       ) : (
         <div className="tx-card tx-card--outline grid gap-s3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
           <div>
-            <h2 className="h3 uppercase">{round ? 'This round is closed' : 'Scan the QR code to apply'}</h2>
-            <p className="text-ink-2">{round ? 'Applications for this round are closed. Follow us to hear when the next one opens.' : 'Applications open from the TEDxGUC recruitment QR code, at our booth or on our Instagram.'}</p>
+            <h2 className="h3 uppercase">{d?.open ? 'Interview times open soon' : round ? 'This round is closed' : 'Scan the QR code to apply'}</h2>
+            <p className="text-ink-2">{d?.open ? 'All interview times are taken or not open yet. Check again soon.' : round ? 'Applications for this round are closed. Follow us to hear when the next one opens.' : 'Applications open from the TEDxGUC recruitment QR code, at our booth or on our Instagram.'}</p>
           </div>
           <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="tx-btn tx-btn--secondary"><Instagram aria-hidden="true" />Follow us</a>
         </div>

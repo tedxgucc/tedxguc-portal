@@ -33,6 +33,8 @@ export interface RecruitmentApi {
   listPositions(cycleId?: string): Promise<Position[]>;
   /** First-choice applicants per team, and whether it's full (seats = the limit). */
   positionFill(cycleId: string): Promise<PositionFill[]>;
+  /** Teams with a free, bookable interview time in this round. */
+  openTeams(cycleId: string): Promise<string[]>;
   deleteCycle(id: string): Promise<void>;
   saveCycle(input: Omit<Cycle, 'id' | 'rejections_released_at'> & { id?: string }): Promise<void>;
   savePosition(input: PositionInput): Promise<void>;
@@ -135,6 +137,7 @@ const liveRecruitment: RecruitmentApi = {
   async listCycles() {
     return run(db().from('recruitment_cycles').select('id, name, kind, opens_at, closes_at, rejections_released_at').order('opens_at', { ascending: false }));
   },
+  async openTeams(cycleId) { return (await run<string[] | null>(db().rpc('join_open_teams', { p_cycle_id: cycleId }))) ?? []; },
   async positionFill(cycleId) {
     return run(db().rpc('position_fill', { p_cycle_id: cycleId }));
   },

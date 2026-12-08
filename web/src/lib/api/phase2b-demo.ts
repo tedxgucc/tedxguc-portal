@@ -142,6 +142,9 @@ const slotView = (x: InterviewSlot): SlotView => ({ slot_id: x.id, starts_at: x.
 export const demoRecruitmentApi: RecruitmentApi = {
   async listCycles() { return [...s().cycles].sort((a, b) => b.opens_at.localeCompare(a.opens_at)); },
   async listPositions(cycleId) { return s().positions.filter((p) => !cycleId || p.cycle_id === cycleId); },
+  async openTeams(cycleId) {
+    return [...new Set(s().slots.filter((x) => x.cycle_id === cycleId && !x.application_id && Date.parse(x.starts_at) > Date.now() + 3600_000).map((x) => x.team_id))];
+  },
   async positionFill(cycleId) {
     return s().positions.filter((p) => p.cycle_id === cycleId).map((p) => {
       const applicants = s().apps.filter((a) => a.cycle_id === cycleId && a.team_choices[0] === p.team_id && a.stage !== 'withdrawn').length;

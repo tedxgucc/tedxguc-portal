@@ -9,11 +9,10 @@ import { usePortal } from '@/components/portal/PortalContext';
 import { InterviewsTab } from '@/components/portal/recruitment/InterviewsTab';
 import { OrientationTab } from '@/components/portal/recruitment/OrientationTab';
 import { PipelineTab } from '@/components/portal/recruitment/PipelineTab';
-import { PositionsTab } from '@/components/portal/recruitment/PositionsTab';
 import { RoundsTab } from '@/components/portal/recruitment/RoundsTab';
 import { EmptyState, Segmented } from '@/components/ui';
 
-type Tab = 'pipeline' | 'decisions' | 'interviews' | 'roles' | 'orientation' | 'rounds';
+type Tab = 'pipeline' | 'decisions' | 'interviews' | 'orientation' | 'rounds';
 
 export default function RecruitmentPage() {
   const { me } = usePortal();
@@ -22,7 +21,6 @@ export default function RecruitmentPage() {
   if (lead) tabs.push({ value: 'pipeline', label: 'Pipeline' });
   if (me.role === 'executive') tabs.push({ value: 'decisions', label: 'Interview decisions' });
   if (lead || me.role === 'executive') tabs.push({ value: 'interviews', label: me.role === 'executive' ? 'My availability' : 'Interview times' });
-  if (lead) tabs.push({ value: 'roles', label: 'Roles' });
   if (lead || me.role === 'executive') tabs.push({ value: 'orientation', label: 'Orientation' });
   if (me.role === 'chairman') tabs.push({ value: 'rounds', label: 'Rounds' });
   const [tab, setTab] = useState<Tab | undefined>(tabs[0]?.value);
@@ -36,7 +34,6 @@ export default function RecruitmentPage() {
       {tab === 'pipeline' && <PipelineTab />}
       {tab === 'decisions' && <PipelineTab decisionsOnly />}
       {tab === 'interviews' && <InterviewsTab />}
-      {tab === 'roles' && <PositionsTab />}
       {tab === 'orientation' && <OrientationTab />}
       {tab === 'rounds' && <RoundsTab />}
     </>
