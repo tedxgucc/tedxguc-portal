@@ -25,6 +25,8 @@ export function InterviewsTab() {
   const [cycles, setCycles] = useState<Cycle[]>([]);
   const [weekStart, setWeekStart] = useState(() => cairoDay(new Date()));
   const [open, setOpen] = useState<InterviewSlot | null>(null);
+  // Each interviewer sees their own schedule; others are one tap away.
+  const [who, setWho] = useState<string>(me.id);
   const load = useCallback(() => {
     recruitmentApi.listSlots().then(setSlots).catch(() => setSlots([]));
     recruitmentApi.listApplications().then(setApps).catch(() => {});
@@ -35,15 +37,18 @@ export function InterviewsTab() {
   const mine = manageableTeams(me, teams);
   const active = cycles.filter((c) => c.kind === 'associates' && new Date(c.closes_at).getTime() > Date.now() - 30 * DAY);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const people = useMemo(() => [...new Set((slots ?? []).flatMap((s) => s.interviewer_ids))].filter((id) => id !== me.id)
+    .sort((a, b) => memberName(a).localeCompare(memberName(b))), [slots, me.id, memberName]);
+  const shown = useMemo(() => (slots ?? []).filter((s) => who === 'all' || s.interviewer_ids.includes(who)), [slots, who]);
   const byDay = useMemo(() => {
     const m: Record<string, InterviewSlot[]> = {};
-    for (const s of slots ?? []) (m[cairoDay(s.starts_at)] ??= []).push(s);
+    for (const s of shown) (m[cairoDay(s.starts_at)] ??= []).push(s);
     for (const k of Object.keys(m)) m[k].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
     return m;
-  }, [slots]);
+  }, [shown]);
   const waiting = apps.filter((a) => a.stage === 'interview' && !(slots ?? []).some((s) => s.application_id === a.id));
-  const booked = (slots ?? []).filter((s) => s.application_id && new Date(s.ends_at).getTime() > Date.now()).length;
-  const free = (slots ?? []).filter((s) => !s.application_id && new Date(s.starts_at).getTime() > Date.now()).length;
+  const booked = shown.filter((s) => s.application_id && new Date(s.ends_at).getTime() > Date.now()).length;
+  const free = shown.filter((s) => !s.application_id && new Date(s.starts_at).getTime() > Date.now()).length;
   const app = (s: InterviewSlot) => apps.find((a) => a.id === s.application_id);
 
   const remove = async (s: InterviewSlot) => {
@@ -55,6 +60,12 @@ export function InterviewsTab() {
       <AvailabilitySettings cycles={active} teamIds={mine.map((t) => t.id)} onSaved={load} />
 
       <section className="grid gap-s3">
+        <div className="flex flex-wrap gap-s2" role="group" aria-label="Whose schedule">
+          {[{ id: me.id, name: 'My times' }, ...people.map((id) => ({ id, name: memberName(id) })), { id: 'all', name: 'Everyone' }].map((p) => (
+            <button key={p.id} type="button" aria-pressed={who === p.id} onClick={() => setWho(p.id)}
+              className={`px-s3 py-s1 text-body-sm border rounded-full ${who === p.id ? 'bg-ink text-surface border-ink font-semibold' : 'border-line-strong hover:bg-surface-2'}`}>{p.name}</button>
+          ))}
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-s3">
           <div className="flex flex-wrap gap-s2">
             <Chip kind="ok">{booked} booked</Chip>
