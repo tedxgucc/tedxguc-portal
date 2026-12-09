@@ -227,3 +227,11 @@ body:has(.tx-shell) .tx-modal { border-radius: 28px 28px 0 0; }
 .tx-shell .tx-card--red { background: radial-gradient(120% 120% at 100% 0%, #ff6a4d 0%, rgba(255, 106, 77, 0) 50%), linear-gradient(140deg, #e62b1e, #a3150c); }
 .tx-shell a.tx-card:active, .tx-shell button.tx-card:active { transform: scale(.98); }
 .tx-shell .tx-kpi .stat { font-stretch: 105%; }
+
+/* Profile header */
+.profile-cover { height: 132px; background: radial-gradient(120% 140% at 100% 0%, #ff6a4d 0%, rgba(255, 106, 77, 0) 55%), radial-gradient(80% 120% at 0% 100%, #5e0b06 0%, rgba(94, 11, 6, 0) 60%), linear-gradient(135deg, #e62b1e, #a3150c); position: relative; }
+.profile-cover::after { content: ""; position: absolute; right: 8%; top: -60px; width: 220px; height: 220px; border-radius: 50%; border: 30px solid rgba(255, 255, 255, .1); }
+@media (min-width: 768px) { .profile-cover { height: 168px; } }
+.profile-avatar { box-shadow: 0 0 0 5px var(--panel, var(--bg)); }
+.profile-avatar__cam { box-shadow: 0 0 0 3px var(--panel, var(--bg)); }
+.profile-preview { padding: 14px 16px; border-radius: 12px; background: var(--surface-1); }
