@@ -156,3 +156,37 @@ body:has(.tx-shell) .tx-modal { border-radius: 28px 28px 0 0; }
   .tx-shell .tx-skel { border-radius: 8px; }
   body:has(.tx-shell) .tx-modal { border-radius: 16px 16px 0 0; }
 }
+
+/* ================= Phones: Instagram-style pass (overrides the iOS pass above) ================= */
+.ig-search { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 12px; background: rgba(118, 118, 128, .12); color: var(--ink-3); }
+[data-theme="dark"] .ig-search { background: #262626; }
+.ig-search input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--ink); font: 400 17px/1 var(--ios, var(--font-sans)); }
+.ig-group { border-top: 8px solid var(--surface-1); padding-top: 14px; margin-top: 14px; }
+[data-theme="dark"] .ig-group { border-top-color: #121212; }
+.ig-group__title { padding: 0 16px 6px; font: 600 15px/20px var(--ios, var(--font-sans)); letter-spacing: 0; color: var(--ink-3); }
+.ig-row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 0 16px; color: var(--ink); text-decoration: none; background: transparent; border: 0; font: 400 17px/22px var(--ios, var(--font-sans)); cursor: pointer; }
+.ig-row:active { background: var(--surface-1); }
+.ig-row--danger { color: var(--bad); }
+
+@media (max-width: 1023px) {
+  /* Plain screens: white (black in dark mode), no grey canvas */
+  .tx-shell { --canvas: #ffffff; --panel: #ffffff; --panel-line: #dbdbdb; --lift: none; }
+  [data-theme="dark"] .tx-shell { --canvas: #000000; --panel: #000000; --panel-line: #262626; }
+  .tx-shell .tx-top { background: var(--canvas); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; height: 60px; }
+  /* Round floating header buttons, like Instagram's + and heart */
+  .tx-shell .tx-top .tx-iconbtn { width: 44px; height: 44px; border-radius: 50%; background: var(--canvas); box-shadow: 0 2px 10px rgba(0, 0, 0, .1), 0 0 0 .5px rgba(0, 0, 0, .04); }
+  [data-theme="dark"] .tx-shell .tx-top .tx-iconbtn { background: #1a1a1a; box-shadow: 0 0 0 .5px #2a2a2a; }
+  /* Cards: flat, hairline border, no shadow */
+  .tx-shell .tx-card { box-shadow: 0 0 0 1px var(--panel-line); }
+  .tx-shell .tx-card .tx-card { background: rgba(118, 118, 128, .08); box-shadow: none; }
+  .tx-shell .tx-label { color: var(--ink-3); font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: 600; }
+  /* Icon-only floating glass tab bar */
+  .tx-shell .tx-tabbar { left: 20px; right: 20px; padding: 6px 8px; border-radius: 999px; background: rgba(255, 255, 255, .72);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 0 0 .5px rgba(0, 0, 0, .08), 0 10px 30px -8px rgba(0, 0, 0, .25); }
+  [data-theme="dark"] .tx-shell .tx-tabbar { background: rgba(28, 28, 30, .72); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 0 .5px rgba(255, 255, 255, .08), 0 10px 30px -8px rgba(0, 0, 0, .8); }
+  .tx-shell .tx-tabbar a { font-size: 0; line-height: 0; gap: 0; padding: 12px 0; border-radius: 999px; color: var(--ink); }
+  .tx-shell .tx-tabbar a svg { width: 26px; height: 26px; stroke-width: 1.8; }
+  .tx-shell .tx-tabbar a.is-on { background: rgba(118, 118, 128, .16); color: var(--ink); }
+  .tx-shell .tx-tabbar a.is-on svg { stroke-width: 2.4; }
+  .tx-shell main { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+}
