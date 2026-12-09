@@ -3,15 +3,14 @@
 // list for the round (uploaded from Excel/CSV or typed). Each interviewer
 // writes the applicant's answers, rates each one 1-5, gives an overall score,
 // a verdict and the reason, and can come back to it later.
-import { ClipboardList, Pencil, Star, Upload } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { ClipboardList, Star } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { usePortal } from '@/components/portal/PortalContext';
 import { useToast } from '@/components/Toast';
 import { Button, Chip, Select, TextArea, TextInput } from '@/components/ui';
 import { recruitmentApi } from '@/lib/api/phase2b';
 import { fmtRelative } from '@/lib/format';
 import { canManageTeam } from '@/lib/roles';
-import { readQuestionsFile } from '@/lib/sheetQuestions';
 import type { Application, InterviewScore, SheetAnswer, Verdict } from '@/lib/types';
 
 const VERDICTS: { v: Verdict; label: string; kind: 'ok' | 'pending' | 'bad' }[] = [
@@ -26,9 +25,6 @@ export function InterviewSheet({ app, scores, onSaved }: { app: Application; sco
   const [teamId, setTeamId] = useState(() => teamIds.find((id) => canManageTeam(me, team(id))) ?? teamIds[0] ?? '');
   const manages = canManageTeam(me, team(teamId));
   const [questions, setQuestions] = useState<string[]>([]);
-  const [editing, setEditing] = useState(false);
-  const [draftQs, setDraftQs] = useState('');
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const mine = scores.find((s) => s.interviewer_id === me.id);
   const [answers, setAnswers] = useState<Record<string, SheetAnswer>>({});
@@ -49,20 +45,6 @@ export function InterviewSheet({ app, scores, onSaved }: { app: Application; sco
     setReason(mine?.reason ?? '');
     setNotes(mine?.notes ?? '');
   }, [mine]);
-
-  const saveQuestions = useCallback(async (qs: string[]) => {
-    try { await recruitmentApi.saveQuestions(app.cycle_id, teamId, qs); setQuestions(qs); setEditing(false); toast('ok', `${qs.length} questions saved for ${team(teamId)?.name}.`); }
-    catch (e) { toast('bad', 'Couldn’t save the questions.', (e as Error).message); }
-  }, [app.cycle_id, teamId, team, toast]);
-  const upload = async (f: File | undefined) => {
-    if (!f) return;
-    try {
-      const qs = await readQuestionsFile(f);
-      if (!qs.length) { toast('bad', 'No questions found.', 'Put one question per row in the first column.'); return; }
-      await saveQuestions(qs);
-    } catch (e) { toast('bad', 'Couldn’t read that file.', (e as Error).message); }
-    finally { if (fileRef.current) fileRef.current.value = ''; }
-  };
 
   const setAns = (q: string, patch: Partial<SheetAnswer>) => setAnswers((m) => ({ ...m, [q]: { ...(m[q] ?? { q, a: '', r: null }), ...patch } }));
   const rated = questions.map((q) => answers[q]?.r).filter((r): r is number => typeof r === 'number');
@@ -95,21 +77,8 @@ export function InterviewSheet({ app, scores, onSaved }: { app: Application; sco
         )}
       </div>
 
-      {manages && (
-        <div className="flex flex-wrap gap-s2">
-          <input ref={fileRef} type="file" hidden accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onChange={(e) => upload(e.target.files?.[0])} />
-          <Button small variant="secondary" onClick={() => fileRef.current?.click()}><Upload size={16} aria-hidden="true" />{questions.length ? 'Replace questions from Excel' : 'Upload questions (Excel)'}</Button>
-          <Button small variant="secondary" onClick={() => { setDraftQs(questions.join('\n')); setEditing((x) => !x); }}><Pencil size={16} aria-hidden="true" />Edit questions</Button>
-        </div>
-      )}
-      {editing && (
-        <div className="tx-card tx-card--outline grid gap-s3">
-          <TextArea label={`Questions for ${team(teamId)?.name ?? 'this team'} (one per line)`} rows={8} value={draftQs} onChange={(e) => setDraftQs(e.target.value)} />
-          <div className="flex gap-s2"><Button small onClick={() => saveQuestions(draftQs.split(/\r?\n/).map((q) => q.trim()).filter(Boolean).slice(0, 100))}>Save questions</Button><Button small variant="secondary" onClick={() => setEditing(false)}>Cancel</Button></div>
-        </div>
-      )}
-      {!questions.length && !editing && (
-        <p className="text-body-sm text-ink-3">{manages ? 'No questions yet. Upload an Excel sheet with one question per row in the first column, or type them.' : 'This team has no interview questions yet.'}</p>
+      {!questions.length && (
+        <p className="text-body-sm text-ink-3">{manages ? 'No questions yet for this team. Add them once under Interview times → Interview questions.' : 'This team has no interview questions yet.'}</p>
       )}
 
       {questions.length > 0 && (

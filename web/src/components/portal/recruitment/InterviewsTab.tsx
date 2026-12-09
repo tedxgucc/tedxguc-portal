@@ -10,6 +10,7 @@ import { Button, Chip, Modal, Skeleton } from '@/components/ui';
 import { recruitmentApi } from '@/lib/api/phase2b';
 import { cairoDay, fmtTime } from '@/lib/format';
 import { AvailabilitySettings } from './AvailabilitySettings';
+import { TeamQuestions } from './TeamQuestions';
 import { manageableTeams } from '@/lib/roles';
 import type { Application, Cycle, InterviewSlot } from '@/lib/types';
 
@@ -58,6 +59,7 @@ export function InterviewsTab() {
 
   return (
     <div className="grid gap-s6">
+      <TeamQuestions cycles={active} teamIds={mine.map((t) => t.id)} />
       <AvailabilitySettings cycles={active} teamIds={mine.map((t) => t.id)} onSaved={load} />
 
       <section className="grid gap-s3">
