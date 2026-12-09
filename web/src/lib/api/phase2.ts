@@ -29,6 +29,7 @@ export type NewTransaction = {
 export interface AttendanceApi {
   listMeetings(): Promise<Meeting[]>;
   createMeeting(input: NewMeeting): Promise<Meeting>;
+  deleteMeeting(id: string): Promise<void>;
   rollCall(meetingId: string): Promise<RollRow[]>;
   submitAttendance(meetingId: string, marks: Mark[]): Promise<number>;
   meetingQr(meetingId: string): Promise<{ code: string; valid_for_seconds: number }>;
@@ -94,6 +95,10 @@ const liveAttendance: AttendanceApi = {
   },
   async createMeeting(input) {
     return run(db().from('meetings').insert(input).select(MEETING_COLS).single());
+  },
+  async deleteMeeting(id) {
+    const rows = await run<{ id: string }[]>(db().from('meetings').delete().eq('id', id).select('id'));
+    if (!rows.length) throw new ApiError('not_allowed', 'You can’t delete this meeting.');
   },
   async rollCall(meetingId) {
     return run(db().rpc('meeting_roll_call', { p_meeting_id: meetingId }));

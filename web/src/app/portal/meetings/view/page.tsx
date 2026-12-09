@@ -2,9 +2,9 @@
 // One meeting (FR-7.2): when and where, the agenda, the minutes, and action
 // items that become tasks. The organiser writes the minutes; everyone
 // invited reads them.
-import { ArrowLeft, ListPlus } from 'lucide-react';
+import { ArrowLeft, ListPlus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { PageTitle } from '@/components/Brand';
 import { meetingTypeOne } from '@/components/portal/AttendanceBits';
@@ -25,6 +25,7 @@ function MeetingInner() {
   const [minutes, setMinutes] = useState('');
   const [action, setAction] = useState('');
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
 
   const load = useCallback(async () => {
     const all = await attendanceApi.listMeetings().catch(() => [] as Meeting[]);
@@ -43,6 +44,12 @@ function MeetingInner() {
     try { await saveMinutes(id, minutes); toast('ok', 'Minutes saved.', 'Everyone invited can read them.'); load(); }
     catch (e) { toast('bad', 'That didn’t save.', (e as Error).message); } finally { setBusy(false); }
   };
+  const remove = async () => {
+    if (!confirm(`Delete “${meeting.title}”? Its attendance, excuses and minutes are removed too. This can’t be undone.`)) return;
+    setBusy(true);
+    try { await attendanceApi.deleteMeeting(id); toast('ok', 'Meeting deleted.'); router.replace('/portal/meetings'); }
+    catch (e) { toast('bad', 'Couldn’t delete.', (e as Error).message); setBusy(false); }
+  };
   const addAction = async () => {
     if (!action.trim() || !meeting.team_id) return;
     try {
@@ -55,7 +62,9 @@ function MeetingInner() {
   return (
     <div className="max-w-[1000px] mx-auto">
       <Link href="/portal/meetings" className="inline-flex items-center gap-s1 text-body-sm text-ink-2 no-underline mb-s3"><ArrowLeft size={16} aria-hidden="true" />All meetings</Link>
-      <PageTitle label={`${meetingTypeOne[meeting.type]} · ${meeting.type === 'boc_meeting' ? 'Curators' : meeting.type === 'boe_meeting' ? 'Executives' : meeting.team_id ? team(meeting.team_id)?.name : meeting.division_id ? 'Division' : 'Whole club'}`} title={meeting.title} />
+      <PageTitle label={`${meetingTypeOne[meeting.type]} · ${meeting.type === 'boc_meeting' ? 'Curators' : meeting.type === 'boe_meeting' ? 'Executives' : meeting.team_id ? team(meeting.team_id)?.name : meeting.division_id ? 'Division' : 'Whole club'}`} title={meeting.title}>
+        {organiser && <Button small variant="danger" loading={busy} onClick={remove}><Trash2 size={16} aria-hidden="true" />Delete meeting</Button>}
+      </PageTitle>
       <p className="text-ink-2 -mt-s4 mb-s5">{fmtDate(meeting.starts_at, { year: true })} · {fmtTime(meeting.starts_at)}{meeting.ends_at ? `–${fmtTime(meeting.ends_at)}` : ''}{meeting.slot ? ` · ${meeting.slot}` : ''}{meeting.location ? ` · ${meeting.location}` : ''}
         {meeting.online_url && <> · <a className="tx-link" href={meeting.online_url} target="_blank" rel="noopener noreferrer">Join online</a></>}</p>
 

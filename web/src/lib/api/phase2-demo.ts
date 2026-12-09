@@ -193,6 +193,13 @@ export const demoAttendanceApi: AttendanceApi = {
     const u = me();
     return s().meetings.filter((m) => canSeeMeeting(u, m)).sort((a, b) => b.starts_at.localeCompare(a.starts_at)).map(({ secret: _s, ...m }) => m);
   },
+  async deleteMeeting(mid) {
+    const st = s();
+    const m = st.meetings.find((x) => x.id === mid);
+    if (!m || !canWriteMeeting(me(), m)) fail('not_allowed');
+    st.meetings = st.meetings.filter((x) => x.id !== mid);
+    save();
+  },
   async createMeeting(input) {
     const u = me();
     if (!canWriteMeeting(u, input)) fail('not_allowed');
