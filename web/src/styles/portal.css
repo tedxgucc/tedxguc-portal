@@ -76,3 +76,83 @@
 /* ---------- Empty states and skeletons pick up the panel look ---------- */
 .tx-shell .tx-skel { border-radius: 16px; }
 .tx-shell .tx-empty { border: 0; background: var(--panel); border-radius: 20px; box-shadow: 0 0 0 1px var(--panel-line); }
+
+/* ================= Phones only: iOS-style look (grouped backgrounds, liquid glass bars, system type) ================= */
+@media (max-width: 1023px) {
+.tx-shell { --canvas: #f2f2f7; --panel: #ffffff; --panel-line: rgba(60, 60, 67, .12); --glass: rgba(255, 255, 255, .62); --glass-edge: rgba(255, 255, 255, .7);
+  --lift: 0 1px 1px rgba(0, 0, 0, .03), 0 6px 20px -12px rgba(0, 0, 0, .12); --ios: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", var(--font-sans); }
+[data-theme="dark"] .tx-shell { --canvas: #000000; --panel: #1c1c1e; --panel-line: rgba(84, 84, 88, .45); --glass: rgba(30, 30, 32, .6); --glass-edge: rgba(255, 255, 255, .1);
+  --lift: 0 0 0 transparent; }
+.tx-shell, body:has(.tx-shell) .tx-modal { font-family: var(--ios); -webkit-font-smoothing: antialiased; }
+/* Large titles: bold, normal width, gently tight, like iOS */
+.tx-shell main :is(.h1, .h2, .h3, h1, h2, h3), body:has(.tx-shell) .tx-modal :is(.h1, .h2, .h3, h1, h2, h3) { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", var(--font-display); font-stretch: 100%; font-weight: 700; letter-spacing: -0.025em; }
+.tx-shell main .h1 { font-size: clamp(32px, 4vw, 40px); line-height: 1.08; }
+.tx-shell .tx-label { font-family: var(--ios); font-stretch: 100%; font-size: 12px; letter-spacing: .04em; font-weight: 600; color: var(--ink-3); }
+.tx-shell .h4 { font-family: var(--ios); font-weight: 600; letter-spacing: -0.01em; }
+
+/* Liquid glass: frosted, translucent, with a bright top edge */
+.tx-shell .tx-top { background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: 0 .5px 0 var(--panel-line); }
+.tx-shell .tx-sidebar, .tx-shell .tx-sidebar-account { background: var(--canvas); }
+.tx-shell .tx-sidebar-nav a { border-radius: 12px; font-weight: 500; }
+.tx-shell .tx-sidebar-nav a.is-on { background: var(--panel); color: var(--accent-ink); box-shadow: var(--lift), 0 0 0 .5px var(--panel-line); }
+.tx-shell .tx-sidebar-nav a.is-on svg { color: var(--accent); }
+.tx-shell .tx-sidebar-nav a.is-on::after { display: none; }
+
+/* Panels: iOS inset-grouped cards */
+.tx-shell .tx-card { border-radius: 22px; box-shadow: var(--lift), 0 0 0 .5px var(--panel-line); }
+.tx-shell .tx-card--outline { box-shadow: inset 0 0 0 1px var(--panel-line); }
+.tx-shell .tx-card .tx-card { background: var(--canvas); border-radius: 16px; box-shadow: none; }
+
+/* Segmented control: grey track, white thumb that slides */
+.tx-shell .tx-seg { background: rgba(118, 118, 128, .12); box-shadow: none; padding: 3px; border-radius: 12px; }
+[data-theme="dark"] .tx-shell .tx-seg { background: rgba(118, 118, 128, .24); }
+.tx-shell .tx-seg button { min-height: 34px; border-radius: 9px; font: 600 13.5px/1 var(--ios); color: var(--ink); transition: background .3s cubic-bezier(.3, 1.3, .5, 1), box-shadow .3s; }
+.tx-shell .tx-seg button:hover:not(.is-on) { background: transparent; opacity: .7; }
+.tx-shell .tx-seg button.is-on { background: var(--panel); color: var(--ink); box-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 3px 1px rgba(0, 0, 0, .04), 0 0 0 .5px rgba(0, 0, 0, .04); }
+[data-theme="dark"] .tx-shell .tx-seg button.is-on { background: #636366; }
+
+/* Buttons: iOS filled and tinted */
+.tx-shell .tx-btn, body:has(.tx-shell) .tx-modal .tx-btn { font-family: var(--ios); font-weight: 600; letter-spacing: -0.01em; border-radius: 999px; }
+.tx-shell .tx-btn--primary, body:has(.tx-shell) .tx-modal .tx-btn--primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.tx-shell .tx-btn--primary:hover, body:has(.tx-shell) .tx-modal .tx-btn--primary:hover { background: var(--accent-deep); border-color: var(--accent-deep); transform: scale(1.02); }
+.tx-shell .tx-btn--secondary, body:has(.tx-shell) .tx-modal .tx-btn--secondary { background: rgba(118, 118, 128, .12); border-color: transparent; color: var(--ink); }
+[data-theme="dark"] .tx-shell .tx-btn--secondary, [data-theme="dark"] body:has(.tx-shell) .tx-modal .tx-btn--secondary { background: rgba(118, 118, 128, .24); }
+.tx-shell .tx-btn--secondary:hover, body:has(.tx-shell) .tx-modal .tx-btn--secondary:hover { background: rgba(118, 118, 128, .2); color: var(--ink); transform: scale(1.02); }
+.tx-shell .tx-btn--danger, body:has(.tx-shell) .tx-modal .tx-btn--danger { background: var(--bad-tint); border-color: transparent; color: var(--bad); }
+
+/* Fields: filled, no hard outline */
+.tx-shell .tx-input, .tx-shell .tx-select, body:has(.tx-shell) .tx-modal .tx-input, body:has(.tx-shell) .tx-modal .tx-select { background: rgba(118, 118, 128, .1); border: 1px solid transparent; border-radius: 12px; font-family: var(--ios); }
+[data-theme="dark"] .tx-shell :is(.tx-input, .tx-select), [data-theme="dark"] body:has(.tx-shell) .tx-modal :is(.tx-input, .tx-select) { background: rgba(118, 118, 128, .2); }
+.tx-shell .tx-input:hover, .tx-shell .tx-select:hover { border-color: transparent; }
+.tx-shell :is(.tx-input, .tx-select):focus, body:has(.tx-shell) .tx-modal :is(.tx-input, .tx-select):focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(230, 43, 30, .18); outline: none; }
+
+/* Sheets */
+body:has(.tx-shell) .tx-modal { border-radius: 28px 28px 0 0; }
+@media (min-width: 768px) { body:has(.tx-shell) .tx-modal { border-radius: 28px; } }
+[data-theme="dark"] body:has(.tx-shell) .tx-modal { background: #1c1c1e; }
+
+/* Floating glass tab bar on phones */
+@media (max-width: 1023px) {
+  .tx-shell .tx-tabbar { background: var(--glass); -webkit-backdrop-filter: blur(28px) saturate(180%); backdrop-filter: blur(28px) saturate(180%);
+    border-radius: 30px; box-shadow: inset 0 1px 0 var(--glass-edge), 0 0 0 .5px var(--panel-line), 0 16px 40px -12px rgba(0, 0, 0, .3); }
+  .tx-shell .tx-tabbar a { border-radius: 24px; font-family: var(--ios); font-weight: 600; color: var(--ink-2); }
+  .tx-shell .tx-tabbar a.is-on { background: rgba(118, 118, 128, .14); color: var(--accent); }
+  [data-theme="dark"] .tx-shell .tx-tabbar a.is-on { background: rgba(118, 118, 128, .28); }
+}
+@media (prefers-reduced-transparency: reduce) { .tx-shell .tx-top, .tx-shell .tx-tabbar { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+  /* Fewer curves: small, consistent corners */
+  .tx-shell .tx-card, .tx-shell .tx-empty { border-radius: 12px; }
+  .tx-shell .tx-card .tx-card { border-radius: 8px; }
+  .tx-shell .tx-btn, body:has(.tx-shell) .tx-modal .tx-btn { border-radius: 10px; }
+  .tx-shell .tx-iconbtn { border-radius: 10px; }
+  .tx-shell .tx-chip, body:has(.tx-shell) .tx-modal .tx-chip { border-radius: 6px; }
+  .tx-shell :is(.tx-input, .tx-select), body:has(.tx-shell) .tx-modal :is(.tx-input, .tx-select) { border-radius: 10px; }
+  .tx-shell .tx-seg { border-radius: 10px; }
+  .tx-shell .tx-seg button { border-radius: 8px; }
+  .tx-shell .tx-tabbar { border-radius: 16px; }
+  .tx-shell .tx-tabbar a { border-radius: 10px; }
+  .tx-shell .tx-sidebar-nav a { border-radius: 8px; }
+  .tx-shell .tx-skel { border-radius: 8px; }
+  body:has(.tx-shell) .tx-modal { border-radius: 16px 16px 0 0; }
+}

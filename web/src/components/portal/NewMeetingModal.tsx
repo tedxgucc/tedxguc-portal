@@ -42,8 +42,13 @@ export function NewMeetingModal({ open, onClose, onCreated }: { open: boolean; o
   const [agenda, setAgenda] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const boardType = type === 'board_meeting' || type === 'boc_meeting' || type === 'boe_meeting';
+  // BOC/BOE are always club-wide. A board meeting can be the whole board or the board of one division or team.
+  const boardType = type === 'boc_meeting' || type === 'boe_meeting';
   useEffect(() => { if (boardType) setScope('club'); }, [boardType]);
+  const sc = scopes.find((x) => x.key === scope);
+  const boardHint = !sc || (!sc.team_id && !sc.division_id) ? 'Every Executive and Curator is expected.'
+    : sc.team_id ? `The board of ${sc.label}: its Executives and their Curator. No Associates.`
+    : `The board of ${sc.label.replace(/ \((division|whole division)\)$/, '')}: its Curator and every Executive in it. No Associates.`;
 
   const save = async () => {
     const sc = scopes.find((x) => x.key === scope);
@@ -73,11 +78,11 @@ export function NewMeetingModal({ open, onClose, onCreated }: { open: boolean; o
           <Select label="Type" value={type} onChange={(e) => setType(e.target.value as MeetingType)}>
             {types.map((t) => <option key={t} value={t}>{meetingTypeOne[t]}</option>)}
           </Select>
-          <Select label="Who’s expected" value={scope} onChange={(e) => setScope(e.target.value)} disabled={boardType || scopes.length === 1}>
+          <Select label={type === 'board_meeting' ? 'Whose board' : 'Who’s expected'} value={scope} onChange={(e) => setScope(e.target.value)} disabled={boardType || scopes.length === 1}>
             {scopes.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
           </Select>
         </div>
-        <p className="text-caption text-ink-3 -mt-s2">{type === 'boc_meeting' ? 'Every Curator is expected.' : type === 'boe_meeting' ? 'Every Executive is expected.' : type === 'board_meeting' ? 'Board meetings expect every Executive and Curator.' : 'Associates in that scope are expected and marked.'}</p>
+        <p className="text-caption text-ink-3 -mt-s2">{type === 'boc_meeting' ? 'Every Curator is expected.' : type === 'boe_meeting' ? 'Every Executive is expected.' : type === 'board_meeting' ? boardHint : 'Associates in that scope are expected and marked.'}</p>
         <TextInput label="Title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Media & Design weekly" />
         <div className="grid gap-s4 sm:grid-cols-2">
           <TextInput label="Starts" type="datetime-local" value={starts} onChange={(e) => setStarts(e.target.value)} />
