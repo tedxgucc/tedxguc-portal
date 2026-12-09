@@ -235,6 +235,7 @@ export type Transaction = {
   sponsorship_id: string | null;
   occurred_on: string;
   fatora_path: string | null;
+  uni_received_at?: string | null;
   expense_form_path: string | null;
   memo_path: string | null;
   /** Bank out that became cash (a withdrawal); its cash side links back with linked_id. */

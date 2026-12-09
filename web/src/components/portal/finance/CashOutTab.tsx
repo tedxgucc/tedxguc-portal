@@ -13,14 +13,16 @@ import { financeApi } from '@/lib/api/phase2';
 import { fmtShortDate } from '@/lib/format';
 import type { ExpenseRequest, PayMethod, Transaction, TxEvent } from '@/lib/types';
 import { ExpensePack } from './ExpensePack';
+import { isFinanceAdmin } from '@/lib/roles';
 import { FatoraChip, FatoraUpload, Money, PaperworkLinks, UploadArea } from '../FinanceBits';
 
 export function CashOutTab() {
-  const { team } = usePortal();
+  const { me, team } = usePortal();
+  const canTickUni = me.role === 'chairman' || isFinanceAdmin(me);
   const toast = useToast();
   const [list, setList] = useState<Transaction[] | null>(null);
   const [view, setView] = useState<'out' | 'in'>('out');
-  const [filter, setFilter] = useState<'all' | 'missing'>('all');
+  const [filter, setFilter] = useState<'all' | 'missing' | 'unpaid'>('all');
   const [adding, setAdding] = useState(false);
   const [receiving, setReceiving] = useState(false);
   const [docs, setDocs] = useState<Record<string, { expense_form_url: string | null; memo_url: string | null }>>({});
@@ -45,20 +47,26 @@ export function CashOutTab() {
   const ins = (list ?? []).filter((t) => t.kind === 'cash_in');
   const sum = (xs: Transaction[]) => xs.filter((t) => t.status !== 'void').reduce((a, t) => a + t.amount_net, 0);
   const missing = outs.filter((t) => !t.fatora_path && t.status !== 'void').length;
-  const shown = view === 'in' ? ins : outs.filter((t) => filter === 'all' || (!t.fatora_path && t.status !== 'void'));
+  const owed = outs.filter((t) => t.fatora_path && !t.uni_received_at && t.status !== 'void');
+  const shown = view === 'in' ? ins : outs.filter((t) => filter === 'all' || (filter === 'missing' ? (!t.fatora_path && t.status !== 'void') : owed.includes(t)));
+  const tickUni = async (t: Transaction, v: boolean) => {
+    try { await financeApi.setUniReceived(t.id, v); load(); }
+    catch (e) { toast('bad', 'That didn’t save.', (e as Error).message); }
+  };
 
   return (
     <div className="grid gap-s5">
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-s2">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-s2">
         <div className="tx-card tx-kpi"><span className="tx-label">Cash in this season</span><span className="money"><Money value={sum(ins)} /></span></div>
         <div className="tx-card tx-kpi"><span className="tx-label">Cash out this season</span><span className="money"><Money value={-sum(outs)} /></span></div>
         <div className="tx-card tx-kpi"><span className="tx-label">Missing fatora</span><span className={`stat tx-num ${missing ? 'text-bad' : ''}`}>{missing}</span><span className="caption tx-faint">{missing ? 'Upload them before the month closes' : 'All receipts in'}</span></div>
+        <button type="button" onClick={() => { setView('out'); setFilter('unpaid'); }} className="tx-card tx-kpi text-left cursor-pointer border-0"><span className="tx-label">Not received from uni</span><span className={`money ${owed.length ? 'text-bad' : ''}`}><Money value={owed.reduce((a, t) => a + t.amount_gross, 0)} /></span><span className="caption tx-faint">{owed.length ? `${owed.length} with a fatora, not paid back yet` : 'Everything paid back'}</span></button>
       </div>
       <div className="flex flex-wrap items-center gap-s3">
         <Button onClick={() => setReceiving(true)}><ArrowDownLeft aria-hidden="true" />Cash in</Button>
         <Button variant="secondary" onClick={() => setAdding(true)}><ArrowUpRight aria-hidden="true" />Cash out</Button>
         <div className="w-[240px]"><Segmented label="Show" value={view} onChange={setView} options={[{ value: 'out', label: 'Cash out' }, { value: 'in', label: 'Cash in' }]} /></div>
-        {view === 'out' && <div className="w-[240px]"><Segmented label="Fatora" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'missing', label: `No fatora ${missing}` }]} /></div>}
+        {view === 'out' && <div className="w-[380px] max-w-full"><Segmented label="Fatora" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'missing', label: `No fatora ${missing}` }, { value: 'unpaid', label: `Not received ${owed.length}` }]} /></div>}
       </div>
 
       {list === null ? <Skeleton h={240} /> : shown.length === 0 ? <EmptyState title="No money moved.">{view === 'in' ? 'Cash received, and cash taken out of the bank, appears here.' : 'Cash outs and their fatoras appear here.'}</EmptyState> : (
@@ -78,6 +86,9 @@ export function CashOutTab() {
               </div>
               <div className="flex flex-wrap items-center gap-s2">
                 {t.status === 'void' ? <Chip kind="void">Void · {t.void_reason}</Chip> : t.kind === 'cash_out' ? <FatoraChip t={t} /> : t.linked_id ? <span className="tx-chip tx-chip--soft">From the bank</span> : <span className="tx-chip tx-chip--soft">No VAT</span>}
+                {t.kind === 'cash_out' && t.status !== 'void' && t.fatora_path && (canTickUni
+                  ? <label className={`tx-chip ${t.uni_received_at ? 'tx-chip--ok' : 'tx-chip--warn'} cursor-pointer gap-s2`}><input type="checkbox" className="w-[16px] h-[16px] accent-[var(--ok)]" checked={!!t.uni_received_at} onChange={(e) => tickUni(t, e.target.checked)} />{t.uni_received_at ? `Received from uni · ${fmtShortDate(t.uni_received_at.slice(0, 10))}` : 'Not received from uni'}</label>
+                  : <Chip kind={t.uni_received_at ? 'ok' : 'pending'}>{t.uni_received_at ? 'Received from uni' : 'Not received from uni'}</Chip>)}
                 {t.expense_request_id && <span className="tx-chip tx-chip--soft">From a request</span>}
                 {t.expense_form_path && <span className="tx-chip tx-chip--soft">Paperwork made</span>}
               </div>

@@ -57,6 +57,7 @@ export interface FinanceApi {
   attachFatora(txnId: string, file: File): Promise<void>;
   /** Unlinks the fatora; the file itself stays in storage for the audit trail. */
   removeFatora(txnId: string): Promise<void>;
+  setUniReceived(txnId: string, received: boolean): Promise<void>;
   openFile(path: string): Promise<string | null>;
   voidTransaction(id: string, reason: string): Promise<void>;
   editBankTransaction(id: string, patch: BankEdit): Promise<void>;
@@ -178,6 +179,7 @@ const liveFinance: FinanceApi = {
     if (error) throw new ApiError('upload_failed', 'The upload failed. Try a smaller photo or PDF.');
     await run(db().from('transactions').update({ fatora_path: path }).eq('id', txnId));
   },
+  async setUniReceived(txnId, received) { await run(db().rpc('set_uni_received', { p_txn_id: txnId, p_received: received })); },
   async removeFatora(txnId) {
     await run(db().from('transactions').update({ fatora_path: null }).eq('id', txnId));
   },

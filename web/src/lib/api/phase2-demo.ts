@@ -418,6 +418,11 @@ export const demoFinanceApi: FinanceApi = {
     t!.fatora_path = `demo/${file.name}`;
     save();
   },
+  async setUniReceived(txnId, received) {
+    const t = s().txns.find((x) => x.id === txnId);
+    if (!t || !t.fatora_path) fail('not_found');
+    t!.uni_received_at = received ? new Date().toISOString() : null; save();
+  },
   async removeFatora(txnId) {
     const t = s().txns.find((x) => x.id === txnId);
     if (!t || t.status === 'void') fail('not_found');
