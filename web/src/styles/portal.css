@@ -1,0 +1,78 @@
+/* Portal redesign (December 2026): a soft app canvas with raised white
+   panels, calmer page titles, tinted status chips, pill tabs and a floating
+   tab bar on phones. Scoped to the portal shell; the public site is unchanged. */
+
+.tx-shell { --canvas: var(--surface-1); --panel: var(--bg); --panel-line: var(--line); --lift: 0 1px 2px rgba(12, 12, 12, .05), 0 8px 24px -16px rgba(12, 12, 12, .18); background: var(--canvas); }
+[data-theme="dark"] .tx-shell { --canvas: #070707; --panel: #131313; --panel-line: #242424; --lift: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 12px 28px -18px rgba(0, 0, 0, .9); }
+
+/* ---------- Sidebar: sits on the canvas, the current page is a raised pill ---------- */
+.tx-shell .tx-sidebar { background: var(--canvas); border-right: 0; }
+.tx-shell .tx-sidebar-logo { border-bottom: 0 !important; height: 72px !important; padding-left: 22px !important; }
+.tx-shell .tx-sidebar-nav { padding: 4px 12px 12px !important; gap: 18px !important; }
+.tx-shell .tx-navgroup__title { padding: 0 12px 6px; font-size: 10.5px; letter-spacing: .12em; }
+.tx-shell .tx-sidebar-nav a { padding: 8px 12px; font-size: 14.5px; color: var(--ink-2); }
+.tx-shell .tx-sidebar-nav a:hover { background: color-mix(in srgb, var(--panel) 70%, transparent); }
+.tx-shell .tx-sidebar-nav a.is-on { background: var(--panel); color: var(--ink); box-shadow: 0 0 0 1px var(--panel-line), var(--lift); }
+.tx-shell .tx-sidebar-account { background: var(--canvas); border-top: 0; padding: 10px 12px 14px; }
+
+/* ---------- Top bar: blends into the canvas ---------- */
+.tx-shell .tx-top { height: 64px; background: var(--canvas); border-bottom: 0; padding: 0 20px; }
+@media (min-width: 768px) { .tx-shell .tx-top { padding: 0 28px; } }
+.tx-shell main { padding-top: 4px; }
+@media (min-width: 768px) { .tx-shell main { padding-left: 28px; padding-right: 28px; } }
+
+/* ---------- Page titles: smaller and tighter than the public site ---------- */
+.tx-shell main .h1 { font-size: clamp(32px, 4.4vw, 46px); line-height: 1; }
+.tx-shell main .h2 { font-size: clamp(24px, 3vw, 32px); line-height: 1.05; }
+.tx-shell main .h3 { font-size: clamp(20px, 2.2vw, 24px); }
+.tx-shell main > div > header.mb-s6, .tx-shell main header.mb-s6 { margin-bottom: 20px; gap: 8px; }
+.tx-shell .tx-heading::after { display: none; }
+.tx-shell .tx-heading { padding-bottom: 0; }
+
+/* ---------- Panels ---------- */
+.tx-shell .tx-card { background: var(--panel); border-radius: 20px; box-shadow: 0 0 0 1px var(--panel-line), var(--lift); }
+.tx-shell .tx-card--outline { background: transparent; border: 0; box-shadow: inset 0 0 0 1px var(--panel-line); }
+.tx-shell .tx-card .tx-card { background: var(--canvas); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.tx-shell .tx-card .tx-card--outline { background: transparent; }
+.tx-shell .tx-card--red { background: var(--accent); color: #fff; box-shadow: 0 14px 30px -18px rgba(230, 43, 30, .8); }
+.tx-shell a.tx-card:hover, .tx-shell .tx-card.is-interactive:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px var(--line-strong), 0 16px 32px -20px rgba(12, 12, 12, .35); }
+.tx-shell .tx-kcard { box-shadow: 0 0 0 1px var(--panel-line), var(--lift); }
+.tx-shell .tx-kpi .stat { font-size: clamp(34px, 4vw, 48px); }
+
+/* ---------- Tabs: a pill bar on a panel, scrolls sideways on phones ---------- */
+.tx-shell .tx-seg { width: max-content; max-width: 100%; padding: 4px; gap: 2px; border: 0; background: var(--panel); box-shadow: 0 0 0 1px var(--panel-line), var(--lift); }
+.tx-shell .tx-seg button { min-height: 38px; padding: 0 16px; font: 600 14px/1 var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--ink-2); border-radius: 999px; transition: background .2s, color .2s; }
+.tx-shell .tx-seg button:hover:not(.is-on) { background: var(--surface-1); color: var(--ink); }
+.tx-shell .tx-seg button.is-on { background: var(--ink); color: var(--bg); }
+
+/* ---------- Status chips: tinted, sentence case ---------- */
+.tx-shell .tx-chip, .tx-modal .tx-chip { height: 26px; padding: 0 10px; border-radius: 999px; font: 600 12.5px/1 var(--font-sans); letter-spacing: 0; text-transform: none; }
+.tx-shell .tx-chip--ok, .tx-modal .tx-chip--ok { background: var(--ok-tint); color: var(--ok); }
+.tx-shell .tx-chip--bad, .tx-modal .tx-chip--bad { background: var(--bad-tint); color: var(--bad); }
+.tx-shell .tx-chip--warn, .tx-shell .tx-chip--pending, .tx-modal .tx-chip--warn, .tx-modal .tx-chip--pending { background: var(--warn-tint); color: var(--warn-ink); }
+.tx-shell .tx-chip--void, .tx-modal .tx-chip--void { background: var(--void-tint); color: var(--ink-2); }
+.tx-shell .tx-chip--soft, .tx-modal .tx-chip--soft { background: var(--surface-2); color: var(--ink-2); }
+.tx-shell .tx-card .tx-chip--soft { background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--panel-line); }
+
+/* ---------- Fields ---------- */
+.tx-shell .tx-input, .tx-shell .tx-select, .tx-modal .tx-input, .tx-modal .tx-select { min-height: 48px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 12px; }
+.tx-shell .tx-input:hover, .tx-shell .tx-select:hover { border-color: var(--ink-2); }
+
+/* ---------- Dialogs ---------- */
+.tx-modal { background: var(--bg); border-radius: 24px 24px 0 0; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .45); }
+[data-theme="dark"] .tx-modal { background: #141414; box-shadow: 0 0 0 1px #262626, 0 30px 80px -20px rgba(0, 0, 0, .9); }
+@media (min-width: 768px) { .tx-modal { border-radius: 24px; max-width: 540px; } }
+
+/* ---------- Phones: a floating tab bar with a filled pill for the current tab ---------- */
+@media (max-width: 1023px) {
+  .tx-shell .tx-tabbar { position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); padding: 6px; gap: 4px; border: 0; border-radius: 24px;
+    background: var(--panel); box-shadow: 0 0 0 1px var(--panel-line), 0 14px 34px -10px rgba(0, 0, 0, .35); }
+  .tx-shell .tx-tabbar a { padding: 7px 0 6px; border-radius: 18px; font-size: 10.5px; letter-spacing: 0; transition: background .2s, color .2s; }
+  .tx-shell .tx-tabbar a.is-on { background: var(--ink); color: var(--bg); }
+  .tx-shell .tx-tabbar a.is-on::before { display: none; }
+  .tx-shell main { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
+}
+
+/* ---------- Empty states and skeletons pick up the panel look ---------- */
+.tx-shell .tx-skel { border-radius: 16px; }
+.tx-shell .tx-empty { border: 0; background: var(--panel); border-radius: 20px; box-shadow: 0 0 0 1px var(--panel-line); }

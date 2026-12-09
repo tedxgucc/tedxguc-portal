@@ -16,6 +16,11 @@ import { fmtDate, fmtTime } from '@/lib/format';
 import { canManageEvents, canManageTeam, canScanTickets, roleLabel } from '@/lib/roles';
 import type { Announcement, CalendarItem, EventStats, Task, TxEvent } from '@/lib/types';
 
+function greeting() {
+  const h = Number(new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Africa/Cairo' }));
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
 export default function Dashboard() {
   const { me, teams, members, eventsToday } = usePortal();
   const router = useRouter();
@@ -51,9 +56,16 @@ export default function Dashboard() {
 
   return (
     <div className="grid gap-s6">
-      <header className="grid gap-s2">
-        <TxLabel>{me.role ? roleLabel[me.role] : 'Alumni'}{scope ? ` · ${scope}` : ''}</TxLabel>
-        <h1 className="h1 uppercase">Hi, {me.name.split(' ')[0]}</h1>
+      <header className="flex flex-wrap items-end justify-between gap-s4">
+        <div className="grid gap-s2">
+          <TxLabel>{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' })}</TxLabel>
+          <h1 className="h1">{greeting()}, {me.name.split(' ')[0]}</h1>
+          <p className="text-ink-2">{me.role ? roleLabel[me.role] : 'Alumni'}{scope ? ` · ${scope}` : ''}</p>
+        </div>
+        <nav className="flex flex-wrap gap-s2" aria-label="Quick links">
+          <Link href="/portal/tasks" className="tx-btn tx-btn--secondary tx-btn--sm"><SquareKanban aria-hidden="true" />Tasks</Link>
+          <Link href="/portal/calendar" className="tx-btn tx-btn--secondary tx-btn--sm"><CalendarDays aria-hidden="true" />Calendar</Link>
+        </nav>
       </header>
 
       <Billboard items={news ?? []} />
@@ -70,7 +82,7 @@ export default function Dashboard() {
         {next && (
           <Link href={`/event?s=${next.slug}`} className="tx-card tx-card--red tx-kpi no-underline sm:col-span-2 lg:col-span-1">
             <span className="tx-label" style={{ color: '#fff' }}>Next event</span>
-            <span className="h3 uppercase">{next.title}</span>
+            <span className="h3">{next.title}</span>
             <span className="caption">{fmtDate(next.starts_at)} · {daysTo === 0 ? 'Today' : `${daysTo} days to go`}</span>
           </Link>
         )}
