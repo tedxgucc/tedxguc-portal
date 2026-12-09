@@ -171,7 +171,7 @@ Deno.serve(handle(async (req) => {
         p_cv_path: str(body.cv_path, 200) || null,
       });
       if (error) throw fromDbError(error);
-      await sendApplicationNotice({ ...data, stage: 'applied' }, data.status_token);
+      // No email yet: the applicant gets one email, with every detail, once they book a time.
       return json({ ok: true, status_token: data.status_token });
     }
 
@@ -190,7 +190,7 @@ Deno.serve(handle(async (req) => {
         const nameOf = (id: string) => teams?.find((t) => t.id === id)?.name ?? '';
         const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', ...o });
         const when = `${fmt(s.starts_at, { weekday: 'long', day: 'numeric', month: 'long' })}, ${fmt(s.starts_at, { hour: '2-digit', minute: '2-digit' })}–${fmt(s.ends_at, { hour: '2-digit', minute: '2-digit' })}`;
-        await sendInterviewBooked(a.applicant_email, {
+        await sendInterviewBooked(a.applicant_email, token, {
           name: a.applicant_name, team: nameOf(s.team_id), second: a.team_choices[1] ? nameOf(a.team_choices[1]) : null, when, location: s.location,
           guc_id: String(a.answers?.guc_id ?? ''), major: String(a.answers?.major ?? ''), phone: a.applicant_phone,
         }).catch((e) => console.error('interview email', e));
