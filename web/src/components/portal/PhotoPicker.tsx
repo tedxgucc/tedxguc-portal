@@ -3,7 +3,6 @@
 import { ImagePlus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useToast } from '@/components/Toast';
-import { Button } from '@/components/ui';
 import { adminApi } from '@/lib/api/admin';
 import { assetUrl } from '@/lib/env';
 import { usePhotoAdjust } from './PhotoAdjust';
@@ -20,6 +19,14 @@ export function PhotoPicker({ url, onChange, label, folder, round }: { url: stri
     setBusy(true);
     try { onChange(await adminApi.uploadImage(f, folder)); } catch (e) { toast('bad', 'Photo not added.', (e as Error).message); } finally { setBusy(false); }
   };
+  // Re-open the current photo in the adjust step (drag, zoom, rotate) and save the result.
+  const reAdjust = async () => {
+    if (!url) return;
+    try {
+      const blob = await (await fetch(assetUrl(url))).blob();
+      await pick(new File([blob], 'photo.' + (blob.type.split('/')[1] || 'jpg'), { type: blob.type || 'image/jpeg' }));
+    } catch { toast('bad', 'Couldn’t open that photo.', 'Use Change to upload it again.'); }
+  };
   const size = round ? 'w-[96px] h-[96px]' : 'w-full aspect-[16/9]';
   return (
     <div className="grid gap-s2">
@@ -32,9 +39,10 @@ export function PhotoPicker({ url, onChange, label, folder, round }: { url: stri
             </button>}
       </div>
       {url && (
-        <div className="flex gap-s2">
-          <Button type="button" small variant="ghost" onClick={() => ref.current?.click()} loading={busy}>Change</Button>
-          <Button type="button" small variant="ghost" onClick={() => onChange(null)}>Remove</Button>
+        <div className={`flex flex-wrap gap-x-s3 gap-y-s1 ${round ? 'flex-col items-start' : ''}`}>
+          <button type="button" className="tx-link text-body-sm bg-transparent border-0 p-0 cursor-pointer" onClick={reAdjust} disabled={busy}>{busy ? 'Saving…' : 'Adjust'}</button>
+          <button type="button" className="tx-link text-body-sm bg-transparent border-0 p-0 cursor-pointer" onClick={() => ref.current?.click()} disabled={busy}>Change</button>
+          <button type="button" className="text-body-sm text-ink-3 underline bg-transparent border-0 p-0 cursor-pointer" onClick={() => onChange(null)} disabled={busy}>Remove</button>
         </div>
       )}
       {dialog}

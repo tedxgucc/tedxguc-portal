@@ -74,7 +74,7 @@ function TalkCard({ talk, onPlay }: { talk: Speaker; onPlay: () => void }) {
   const thumb = id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : talk.photo_url;
   const body = <>
     <div className="talk-card__media">
-      {thumb ? <img src={thumb} alt="" loading="lazy" decoding="async" /> : <span className="talk-card__initials" aria-hidden="true">{talk.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('')}</span>}
+      {thumb ? <img src={thumb} alt="" loading="lazy" decoding="async" style={id ? undefined : { objectPosition: '50% 18%' }} /> : <span className="talk-card__initials" aria-hidden="true">{talk.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('')}</span>}
       {talk.talk_url ? <span className="talk-card__play" aria-hidden="true"><Play fill="currentColor" /></span> : <span className="talk-card__soon">Video coming soon</span>}
     </div>
     <div className="talk-card__body">
