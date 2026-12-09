@@ -1,6 +1,6 @@
 'use client';
 // Recruitment rounds (FR-4.1): the Chairman opens and closes them.
-import { Pencil, Plus, QrCode, Trash2 } from 'lucide-react';
+import { Copy, Download, Pencil, Plus, QrCode, RefreshCw, Trash2 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '@/components/Toast';
@@ -37,13 +37,8 @@ export function RoundsTab() {
     finally { setRemoving(false); }
   };
   // The join page only opens from this link (or its QR code); it isn't in the site menu.
-  const joinQr = async (c: Cycle) => {
-    const url = `${location.origin}${BASE_PATH}/join/?r=${c.id}`;
-    try { await navigator.clipboard?.writeText(url); } catch { /* still download the QR */ }
-    const png = await QRCode.toDataURL(url, { margin: 2, width: 1024, errorCorrectionLevel: 'M' });
-    const a = document.createElement('a'); a.href = png; a.download = `TEDxGUC join QR - ${c.name}.png`; a.click();
-    toast('ok', 'Join link copied and QR downloaded.', 'Print the QR or post it. Only people with it can open the form.');
-  };
+  const joinQr = (c: Cycle) => setQrFor(c);
+  const [qrFor, setQrFor] = useState<Cycle | null>(null);
   return (
     <div className="grid gap-s4">
       <Button className="justify-self-start" onClick={() => setEditing('new')}><Plus aria-hidden="true" />New round</Button>
@@ -60,6 +55,7 @@ export function RoundsTab() {
           ))}
         </ul>
       )}
+      {qrFor && <JoinLink cycle={qrFor} onClose={() => setQrFor(null)} />}
       {deleting && <Modal open title={'Delete ' + deleting.name + '?'} onClose={() => { if (!removing) setDeleting(null); }} actions={<><Button variant="secondary" disabled={removing} onClick={() => setDeleting(null)}>Keep round</Button><Button variant="danger" loading={removing} onClick={remove}>Delete round</Button></>}>
         <p>This permanently deletes the round and ALL its applicants, answers, interview scores, referrals, board plans, roles and interview availability. This cannot be undone. Existing member accounts are kept.</p>
         {deleteError && <p className="text-bad mt-s3" role="alert">{deleteError}</p>}
@@ -93,6 +89,39 @@ function RoundModal({ cycle, onClose, onSaved }: { cycle: Cycle | null; onClose:
         </div>
         <p className="text-caption text-ink-3">After opening, Curators add their teams’ roles and questions in “Roles”.</p>
       </div>
+    </Modal>
+  );
+}
+
+// The round's join link and QR. Generating a new one stops the old link and QR.
+function JoinLink({ cycle, onClose }: { cycle: Cycle; onClose: () => void }) {
+  const toast = useToast();
+  const [code, setCode] = useState<string | null | undefined>(undefined);
+  const [png, setPng] = useState('');
+  const [busy, setBusy] = useState(false);
+  const url = code ? `${location.origin}${BASE_PATH}/join/?r=${code}` : '';
+  useEffect(() => { recruitmentApi.getJoinCode(cycle.id).then(setCode).catch(() => setCode(null)); }, [cycle.id]);
+  useEffect(() => { if (url) QRCode.toDataURL(url, { margin: 2, width: 1024, errorCorrectionLevel: 'M' }).then(setPng); else setPng(''); }, [url]);
+  const generate = async () => {
+    if (code && !confirm('Generate a new link? The current link and QR stop working right away.')) return;
+    setBusy(true);
+    try { setCode(await recruitmentApi.rotateJoinCode(cycle.id)); toast('ok', 'New join link ready.', code ? 'The old link and QR no longer open the form.' : undefined); }
+    catch (e) { toast('bad', 'Couldn’t generate a link.', (e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const copy = async () => { try { await navigator.clipboard.writeText(url); toast('ok', 'Link copied.'); } catch { toast('bad', 'Couldn’t copy.'); } };
+  const download = () => { const a = document.createElement('a'); a.href = png; a.download = `TEDxGUC join QR - ${cycle.name}.png`; a.click(); };
+  return (
+    <Modal open title={`Join link · ${cycle.name}`} onClose={onClose}
+      actions={<><Button variant="secondary" onClick={onClose}>Close</Button><Button loading={busy} onClick={generate}><RefreshCw size={16} aria-hidden="true" />{code ? 'Generate new link' : 'Generate link'}</Button></>}>
+      {code === undefined ? <Skeleton h={200} /> : code ? (
+        <div className="grid gap-s3 justify-items-center">
+          {png && <img src={png} alt={`Join QR for ${cycle.name}`} className="w-[240px] h-[240px] bg-white p-s2" />}
+          <p className="text-body-sm [overflow-wrap:anywhere] text-center">{url}</p>
+          <div className="flex flex-wrap gap-s2 justify-center"><Button small variant="secondary" onClick={copy}><Copy size={16} aria-hidden="true" />Copy link</Button><Button small variant="secondary" onClick={download}><Download size={16} aria-hidden="true" />Download QR</Button></div>
+          <p className="caption text-ink-3 text-center">Generating a new link stops this one and its QR.</p>
+        </div>
+      ) : <p className="text-body-sm">No link yet. Generate one to get the link and QR. Links shared before today keep working until you generate one.</p>}
     </Modal>
   );
 }

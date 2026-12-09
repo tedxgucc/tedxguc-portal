@@ -24,9 +24,9 @@ function JoinInner() {
   const round = useSearchParams().get('r') ?? '';
   const { data: d, error, loading, reload } = usePublicData(async () => {
     if (!round) return null;
-    const [teams, cycles] = await Promise.all([api.listTeams(), recruitmentApi.listCycles()]);
+    const [teams, cycles, cycleId] = await Promise.all([api.listTeams(), recruitmentApi.listCycles(), recruitmentApi.resolveJoin(round)]);
     const now = Date.now();
-    const open = cycles.find((c) => c.id === round && c.kind === 'associates' && Date.parse(c.opens_at) <= now && Date.parse(c.closes_at) >= now) ?? null;
+    const open = cycles.find((c) => c.id === cycleId && c.kind === 'associates' && Date.parse(c.opens_at) <= now && Date.parse(c.closes_at) >= now) ?? null;
     // Every team can be a second preference; only teams with free interview times can be the first choice.
     const openIds = open ? await recruitmentApi.openTeams(open.id).catch(() => [] as string[]) : [];
     const positions: Position[] = open ? teams.map((t) => ({ id: t.id, cycle_id: open.id, team_id: t.id, seats: null, description: null, questions: [], is_open: true })) : [];

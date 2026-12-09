@@ -27,7 +27,7 @@ type Ord = Order & { token: string; pickup_code: string | null };
 type Store = {
   availability?: Record<string, InterviewAvailability>;
   referrals?: ApplicationReferral[];
-  cycles: Cycle[]; positions: Position[]; apps: App[]; slots: InterviewSlot[]; scores: InterviewScore[]; qsets?: Record<string, string[]>; plans: BoardPlan[];
+  cycles: Cycle[]; positions: Position[]; apps: App[]; slots: InterviewSlot[]; scores: InterviewScore[]; qsets?: Record<string, string[]>; joinCodes?: Record<string, string>; plans: BoardPlan[];
   files: LibFile[]; packages: Omit<Package, 'stock_left'>[]; orders: Ord[]; approvers: string[]; pickupScanners?: string[]; signupScanners?: { package_id: string; user_id: string; expires_at: string }[]; counter: number;
 };
 
@@ -142,6 +142,18 @@ const slotView = (x: InterviewSlot): SlotView => ({ slot_id: x.id, starts_at: x.
 export const demoRecruitmentApi: RecruitmentApi = {
   async listCycles() { return [...s().cycles].sort((a, b) => b.opens_at.localeCompare(a.opens_at)); },
   async listPositions(cycleId) { return s().positions.filter((p) => !cycleId || p.cycle_id === cycleId); },
+  async resolveJoin(code) {
+    const codes = s().joinCodes ?? {};
+    const hit = Object.entries(codes).find(([, c]) => c === code)?.[0];
+    return hit ?? (s().cycles.some((c) => c.id === code) && !codes[code] ? code : null);
+  },
+  async getJoinCode(cycleId) { return s().joinCodes?.[cycleId] ?? null; },
+  async rotateJoinCode(cycleId) {
+    const st = s();
+    const code = Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(16).padStart(2, '0')).join('');
+    (st.joinCodes ??= {})[cycleId] = code; save();
+    return code;
+  },
   async openTeams(cycleId) {
     return [...new Set(s().slots.filter((x) => x.cycle_id === cycleId && !x.application_id && Date.parse(x.starts_at) > Date.now() + 3600_000).map((x) => x.team_id))];
   },
