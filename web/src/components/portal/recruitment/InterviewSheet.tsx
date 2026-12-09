@@ -3,7 +3,7 @@
 // list for the round (uploaded from Excel/CSV or typed). Each interviewer
 // writes the applicant's answers, rates each one 1-5, gives an overall score,
 // a verdict and the reason, and can come back to it later.
-import { ClipboardList, Star } from 'lucide-react';
+import { ClipboardList, Play, Star } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { usePortal } from '@/components/portal/PortalContext';
 import { useToast } from '@/components/Toast';
@@ -18,7 +18,7 @@ const VERDICTS: { v: Verdict; label: string; kind: 'ok' | 'pending' | 'bad' }[] 
 ];
 const verdictChip = (v: Verdict | null) => { const x = VERDICTS.find((d) => d.v === v); return x ? <Chip kind={x.kind}>{x.label}</Chip> : null; };
 
-export function InterviewSheet({ app, scores, onSaved }: { app: Application; scores: InterviewScore[]; onSaved: () => void }) {
+export function InterviewSheet({ app, scores, onSaved, onStart }: { app: Application; scores: InterviewScore[]; onSaved: () => void; onStart?: () => void }) {
   const { me, team, memberName } = usePortal();
   const toast = useToast();
   const teamIds = [...new Set([app.accepted_team_id, ...app.team_choices].filter(Boolean) as string[])];
@@ -68,8 +68,16 @@ export function InterviewSheet({ app, scores, onSaved }: { app: Application; sco
   const others = scores.filter((s) => s.interviewer_id !== me.id);
   const avg = scores.length ? Math.round((scores.reduce((a, s) => a + s.score, 0) / scores.length) * 10) / 10 : null;
 
+  if (onStart) return (
+    <section className="grid gap-s3 border-t border-line pt-s4" aria-labelledby="sheet">
+      <h3 id="sheet" className="tx-label flex items-center gap-s1"><ClipboardList size={14} aria-hidden="true" />Interviews {avg !== null && <b>(avg {avg}/10 from {scores.length})</b>}</h3>
+      <Button className="justify-self-start" onClick={onStart}><Play size={16} aria-hidden="true" />{mine ? 'Continue my interview' : 'Start interview'}</Button>
+      {scores.length > 0 && <ScoreList title="Interview sheets" list={scores} />}
+    </section>
+  );
+
   return (
-    <section className="grid gap-s4 border-t border-line pt-s4" aria-labelledby="sheet">
+    <section className="grid gap-s4" aria-labelledby="sheet">
       <div className="flex flex-wrap items-center justify-between gap-s2">
         <h3 id="sheet" className="tx-label flex items-center gap-s1"><ClipboardList size={14} aria-hidden="true" />Interview sheet {avg !== null && <b>(avg {avg}/10 from {scores.length})</b>}</h3>
         {teamIds.length > 1 && (
@@ -114,26 +122,7 @@ export function InterviewSheet({ app, scores, onSaved }: { app: Application; sco
         </div>
       </div>
 
-      {others.length > 0 && (
-        <div className="grid gap-s2">
-          <h4 className="tx-label flex items-center gap-s1"><Star size={14} aria-hidden="true" />Other interviewers</h4>
-          {others.map((s) => (
-            <details key={s.id} className="tx-card tx-card--outline">
-              <summary className="cursor-pointer flex flex-wrap items-center gap-s2 text-body-sm"><b>{s.score}/10</b> · {memberName(s.interviewer_id)} {verdictChip(s.verdict)}</summary>
-              <div className="grid gap-s2 pt-s3 text-body-sm">
-                {s.reason && <p><span className="tx-label">Reason</span><br /><span className="whitespace-pre-line">{s.reason}</span></p>}
-                {s.answers.map((a, i) => (
-                  <div key={i} className="grid gap-[2px]">
-                    <p className="font-semibold">{a.q}{a.r ? <span className="text-ink-3 font-normal"> · {a.r}/5</span> : null}</p>
-                    {a.a && <p className="text-ink-2 whitespace-pre-line">{a.a}</p>}
-                  </div>
-                ))}
-                {s.notes && <p className="text-ink-2">Notes: {s.notes}</p>}
-              </div>
-            </details>
-          ))}
-        </div>
-      )}
+      {others.length > 0 && <ScoreList title="Other interviewers" list={others} />}
     </section>
   );
 }
@@ -146,6 +135,30 @@ function Rating({ value, onChange, label }: { value: number | null; onChange: (r
           className={`w-[34px] h-[34px] text-body-sm border rounded-full tx-num ${value !== null && n <= value ? 'bg-accent text-on-accent border-accent font-semibold' : 'border-line-strong hover:bg-surface-2'}`}>{n}</button>
       ))}
       <span className="caption text-ink-3 ml-s2">{value ? `${value}/5` : 'Not rated'}</span>
+    </div>
+  );
+}
+
+function ScoreList({ title, list }: { title: string; list: InterviewScore[] }) {
+  const { me, memberName } = usePortal();
+  return (
+    <div className="grid gap-s2">
+      <h4 className="tx-label flex items-center gap-s1"><Star size={14} aria-hidden="true" />{title}</h4>
+      {list.map((s) => (
+        <details key={s.id} className="tx-card tx-card--outline">
+          <summary className="cursor-pointer flex flex-wrap items-center gap-s2 text-body-sm"><b>{s.score}/10</b> · {s.interviewer_id === me.id ? 'You' : memberName(s.interviewer_id)} {verdictChip(s.verdict)}</summary>
+          <div className="grid gap-s2 pt-s3 text-body-sm">
+            {s.reason && <p><span className="tx-label">Reason</span><br /><span className="whitespace-pre-line">{s.reason}</span></p>}
+            {s.answers.map((a, i) => (
+              <div key={i} className="grid gap-[2px]">
+                <p className="font-semibold">{a.q}{a.r ? <span className="text-ink-3 font-normal"> · {a.r}/5</span> : null}</p>
+                {a.a && <p className="text-ink-2 whitespace-pre-line">{a.a}</p>}
+              </div>
+            ))}
+            {s.notes && <p className="text-ink-2">Notes: {s.notes}</p>}
+          </div>
+        </details>
+      ))}
     </div>
   );
 }

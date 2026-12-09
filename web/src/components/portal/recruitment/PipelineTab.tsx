@@ -4,6 +4,7 @@
 // into their own team and send reallocation referrals.
 import { Check, ExternalLink, FileText, Send, Trash2, UserCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { usePortal } from '@/components/portal/PortalContext';
 import { useToast } from '@/components/Toast';
 import { Button, Chip, EmptyState, Modal, Select, Skeleton, TextArea, TextInput } from '@/components/ui';
@@ -146,6 +147,7 @@ function ApplicantSheet({ app, positions, decides, onClose, onChanged, onMove }:
   const [contextError, setContextError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [referring, setReferring] = useState(false);
+  const [interviewing, setInterviewing] = useState(false);
   const [referTeam, setReferTeam] = useState('');
   const [referNotes, setReferNotes] = useState('');
   const loadContext = useCallback(() => {
@@ -197,6 +199,30 @@ function ApplicantSheet({ app, positions, decides, onClose, onChanged, onMove }:
     else toast('warn', 'CVs open in live mode.', 'Demo mode has no real files.');
   };
 
+  if (interviewing) return createPortal(
+    <div className="fixed inset-0 z-modal bg-bg overflow-y-auto" role="dialog" aria-modal="true" aria-label={`Interview with ${app.applicant_name}`}>
+      <header className="sticky top-0 z-10 bg-bg border-b border-line px-s4 md:px-s7 py-s3 flex flex-wrap items-center justify-between gap-s3">
+        <div><p className="tx-label">Interview</p><h2 className="h3">{app.applicant_name}</h2></div>
+        <Button variant="secondary" onClick={() => { setInterviewing(false); loadScores(); }}><X size={16} aria-hidden="true" />End interview</Button>
+      </header>
+      <div className="mx-auto max-w-[1200px] px-s4 md:px-s7 py-s6 grid gap-s7 lg:grid-cols-[300px_minmax(0,1fr)] items-start">
+        <aside className="grid gap-s3 lg:sticky lg:top-[96px]">
+          <dl className="grid grid-cols-[90px_minmax(0,1fr)] gap-x-s3 gap-y-s1 text-body-sm">
+            <dt className="tx-label pt-[2px]">Email</dt><dd className="[overflow-wrap:anywhere]">{app.applicant_email}</dd>
+            {app.applicant_phone && <><dt className="tx-label pt-[2px]">Phone</dt><dd>{app.applicant_phone}</dd></>}
+            {app.answers.guc_id && <><dt className="tx-label pt-[2px]">GUC ID</dt><dd>{app.answers.guc_id}</dd></>}
+            {app.answers.major && <><dt className="tx-label pt-[2px]">Major</dt><dd>{app.answers.major}</dd></>}
+            <dt className="tx-label pt-[2px]">1st choice</dt><dd>{team(app.team_choices[0])?.name ?? '—'}</dd>
+            <dt className="tx-label pt-[2px]">2nd</dt><dd>{app.team_choices[1] ? team(app.team_choices[1])?.name : 'None'}</dd>
+          </dl>
+          {app.cv_path && <Button small variant="secondary" className="justify-self-start" onClick={openCv}><FileText aria-hidden="true" />Open CV</Button>}
+        </aside>
+        <InterviewSheet app={app} scores={scores} onSaved={loadScores} />
+      </div>
+    </div>,
+    document.body,
+  );
+
   return (
     <Modal open onClose={onClose} title={app.applicant_name}>
       <div className="grid gap-s4">
@@ -222,7 +248,7 @@ function ApplicantSheet({ app, positions, decides, onClose, onChanged, onMove }:
           ))}
         </section>
 
-        <InterviewSheet app={app} scores={scores} onSaved={loadScores} />
+        <InterviewSheet app={app} scores={scores} onSaved={loadScores} onStart={() => setInterviewing(true)} />
 
         {context?.referrals.length ? <section className="grid gap-s2 border-t border-line pt-s4"><h3 className="h4">Reallocations</h3>{context.referrals.map((r) => <div key={r.id} className="tx-card grid gap-s1"><p className="text-body-sm font-semibold">{team(r.from_team_id)?.name} → {team(r.to_team_id)?.name} · {r.status}</p>{r.notes && <p className="text-body-sm text-ink-2 whitespace-pre-line">{r.notes}</p>}</div>)}</section> : null}
         {contextError && <div role="alert" className="grid gap-s2"><p className="tx-help">{contextError}</p><div><Button small variant="secondary" onClick={loadContext}>Retry decision permissions</Button></div></div>}

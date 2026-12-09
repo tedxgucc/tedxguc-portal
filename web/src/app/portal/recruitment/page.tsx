@@ -18,7 +18,7 @@ export default function RecruitmentPage() {
   const { me } = usePortal();
   const lead = me.role === 'chairman' || me.role === 'curator';
   const tabs: { value: Tab; label: string }[] = [];
-  if (lead) tabs.push({ value: 'pipeline', label: 'Pipeline' });
+  if (lead) tabs.push({ value: 'pipeline', label: 'Applicants' });
   if (me.role === 'executive') tabs.push({ value: 'decisions', label: 'Interview decisions' });
   if (lead || me.role === 'executive') tabs.push({ value: 'interviews', label: me.role === 'executive' ? 'My availability' : 'Interview times' });
   if (lead || me.role === 'executive') tabs.push({ value: 'orientation', label: 'Orientation' });
