@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePortal } from '@/components/portal/PortalContext';
 import { useToast } from '@/components/Toast';
-import { Button, Chip, Modal, Skeleton } from '@/components/ui';
+import { Button, Chip, Modal, Select, Skeleton } from '@/components/ui';
 import { recruitmentApi } from '@/lib/api/phase2b';
 import { cairoDay, fmtTime } from '@/lib/format';
 import { AvailabilitySettings } from './AvailabilitySettings';
@@ -63,13 +63,12 @@ export function InterviewsTab() {
       <AvailabilitySettings cycles={active} teamIds={mine.map((t) => t.id)} onSaved={load} />
 
       <section className="grid gap-s3">
-        {shownTeams.length > 1 && (
-          <div className="flex flex-wrap gap-s2" role="group" aria-label="Team">
-            {[{ id: 'all', name: 'All teams' }, ...shownTeams].map((t) => (
-              <button key={t.id} type="button" className="bg-transparent border-0 p-0 cursor-pointer" aria-pressed={who === t.id} onClick={() => setWho(t.id)}>
-                <Chip kind={who === t.id ? 'ok' : 'soft'}>{t.name}</Chip>
-              </button>
-            ))}
+        {mine.length > 1 && (
+          <div className="max-w-[320px]">
+            <Select label="Team" value={who} onChange={(e) => setWho(e.target.value)}>
+              <option value="all">All teams</option>
+              {mine.map((t) => <option key={t.id} value={t.id}>{t.name}{shownTeams.some((x) => x.id === t.id) ? '' : ' (no times yet)'}</option>)}
+            </Select>
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-s3">
