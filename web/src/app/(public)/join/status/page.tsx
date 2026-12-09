@@ -66,34 +66,34 @@ function StatusInner() {
     <div className="mx-auto max-w-[720px] px-s4 md:px-s6 pt-s7 grid gap-s6">
       <header className="grid gap-s2">
         <TxLabel>{a.cycle}</TxLabel>
-        <h1 className="h1 uppercase">{a.stage === 'accepted' ? 'Welcome in' : a.stage === 'not_selected' ? 'Thank you' : a.stage === 'withdrawn' ? 'Withdrawn' : a.interview ? 'Interview confirmed' : canBook ? 'Choose your interview' : isNew ? 'Application sent' : `Hi, ${a.applicant_name.split(' ')[0]}`}</h1>
+        <h1 className="h1 uppercase">{a.stage === 'accepted' ? 'Welcome in' : a.stage === 'not_selected' ? 'Thank you' : a.stage === 'withdrawn' ? 'Withdrawn' : a.interview ? 'You’re booked' : canBook ? 'Choose your interview' : isNew ? 'Application sent' : `Hi, ${a.applicant_name.split(' ')[0]}`}</h1>
         <p className="text-ink-2">
           {a.stage === 'accepted' ? 'You’re in. Check your email to set up your portal account.'
             : a.stage === 'not_selected' ? 'We couldn’t offer you a place this round. We’d love to see you at our events and in the next round.'
             : a.stage === 'withdrawn' ? 'You withdrew this application. Only one application is allowed per recruitment round.'
-            : a.interview ? 'Your time is confirmed. Save your invitation below.' : canBook ? 'Your application is saved. Choose a time for your team, then confirm your interview.' : isNew ? 'We emailed you this page’s link. Keep it: it’s how you follow your application.' : 'Here’s where your application stands.'}
+            : a.interview ? `${a.applicant_name.split(' ')[0]}, your ${a.interview.team} interview is set. Save the invitation and show it when you arrive.` : canBook ? 'Your application is saved. Choose a time for your team, then confirm your interview.' : isNew ? 'We emailed you this page’s link. Keep it: it’s how you follow your application.' : 'Here’s where your application stands.'}
         </p>
       </header>
 
-      {!['withdrawn', 'accepted', 'not_selected'].includes(a.stage) && (
+      {!a.interview && !['withdrawn', 'accepted', 'not_selected'].includes(a.stage) && (
         <ol className="grid grid-cols-4 gap-s1" aria-label="Progress">
           {STEPS.map((s, i) => (
             <li key={s} className="grid gap-s1" aria-current={i === step ? 'step' : undefined}>
               <span className="h-[6px]" style={{ background: i <= step ? 'var(--accent)' : 'var(--surface-3)' }} />
-              <span className={`tx-label ${i === step ? '' : 'text-ink-3'}`} style={i === step ? { color: 'var(--ink)' } : undefined}>{stepLabel[i]}</span>
+              <span className={`tx-label ${i === step ? '' : 'text-ink-3 hidden sm:block'}`} style={i === step ? { color: 'var(--ink)' } : undefined}>{stepLabel[i]}</span>
             </li>
           ))}
         </ol>
       )}
 
-      <div className="tx-card grid gap-s2">
+      {!a.interview && <div className="tx-card grid gap-s2">
         <div className="tx-label">Teams</div>
         <div className="flex flex-wrap gap-s2">{a.teams.map((t, i) => <span key={t} className="tx-chip tx-chip--soft">{i + 1}. {t}</span>)}</div>
-      </div>
+      </div>}
 
       {a.interview && <div ref={interviewInfo} id="interview-info" tabIndex={-1} role="region" aria-label="Interview information and ticket" className="scroll-mt-[88px] focus:outline-none grid gap-s3">
         <InterviewInvitation key={a.interview.slot_id} application={a} />
-        {canBook && <div><Button small variant="ghost" onClick={() => setRescheduling((value) => !value)}>{rescheduling ? 'Keep my current time' : 'Change interview time'}</Button></div>}
+        {canBook && <div className="grid"><Button block variant="secondary" onClick={() => setRescheduling((value) => !value)}>{rescheduling ? 'Keep my current time' : 'Change interview time'}</Button></div>}
       </div>}
 
       {canBook && (!a.interview || rescheduling) && (
@@ -106,7 +106,7 @@ function StatusInner() {
       )}
 
       {!['accepted', 'not_selected', 'withdrawn'].includes(a.stage) && (
-        <button className="tx-link text-body-sm justify-self-start bg-transparent border-0 cursor-pointer" onClick={() => setConfirm(true)}>Withdraw my application</button>
+        <button className="text-caption text-ink-3 underline justify-self-center bg-transparent border-0 cursor-pointer pb-s4" onClick={() => setConfirm(true)}>Withdraw my application</button>
       )}
 
       <Modal open={confirm} onClose={() => setConfirm(false)} title="Withdraw your application?"
