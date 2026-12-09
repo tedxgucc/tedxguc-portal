@@ -2,7 +2,7 @@
 // Pipeline (FR-4.3, 4.4, 4.5, 4.6): Applied → Screened → Interview → Accepted / Rejected.
 // Curators and the Chairman move stages; Executives accept applicants
 // into their own team and send reallocation referrals.
-import { Check, ExternalLink, FileText, Send, Star, Trash2, UserCheck, X } from 'lucide-react';
+import { Check, ExternalLink, FileText, Send, Trash2, UserCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePortal } from '@/components/portal/PortalContext';
 import { useToast } from '@/components/Toast';
@@ -10,6 +10,7 @@ import { Button, Chip, EmptyState, Modal, Select, Skeleton, TextArea, TextInput 
 import { recruitmentApi } from '@/lib/api/phase2b';
 import { fmtRelative } from '@/lib/format';
 import { canManageTeam } from '@/lib/roles';
+import { InterviewSheet } from './InterviewSheet';
 import type { Application, ApplicationDecisionContext, Cycle, InterviewScore, Position, Stage } from '@/lib/types';
 
 const STAGES: { s: Stage; label: string }[] = [
@@ -139,8 +140,6 @@ function ApplicantSheet({ app, positions, decides, onClose, onChanged, onMove }:
   const { me, team, teams, memberName, refreshMembers } = usePortal();
   const toast = useToast();
   const [scores, setScores] = useState<InterviewScore[]>([]);
-  const [score, setScore] = useState('');
-  const [notes, setNotes] = useState('');
   const [accepting, setAccepting] = useState(false);
   const [acceptTeam, setAcceptTeam] = useState('');
   const [context, setContext] = useState<ApplicationDecisionContext | null>(null);
@@ -154,11 +153,7 @@ function ApplicantSheet({ app, positions, decides, onClose, onChanged, onMove }:
     recruitmentApi.decisionContext(app.id).then((c) => { setContext(c); setAcceptTeam((id) => c.acceptable_team_ids.includes(id) ? id : c.acceptable_team_ids[0] ?? ''); }).catch((e) => setContextError((e as Error).message));
   }, [app.id]);
   useEffect(() => { loadContext(); }, [loadContext]);
-  const loadScores = useCallback(() => recruitmentApi.listScores(app.id).then((s) => {
-    setScores(s);
-    const mine = s.find((x) => x.interviewer_id === me.id);
-    if (mine) { setScore(String(mine.score)); setNotes(mine.notes ?? ''); }
-  }).catch(() => {}), [app.id, me.id]);
+  const loadScores = useCallback(() => recruitmentApi.listScores(app.id).then(setScores).catch(() => {}), [app.id]);
   useEffect(() => { loadScores(); }, [loadScores]);
 
   const qs = positions.filter((p) => p.cycle_id === app.cycle_id && app.team_choices.includes(p.team_id)).flatMap((p) => p.questions);
@@ -167,12 +162,6 @@ function ApplicantSheet({ app, positions, decides, onClose, onChanged, onMove }:
   const sourceTeams = [...app.team_choices, ...(context?.referrals.filter((r) => r.status === 'pending').map((r) => r.to_team_id) ?? [])].filter((id) => canManageTeam(me, team(id)));
   const referable = teams.filter((t) => sourceTeams.some((id) => id !== t.id) && !context?.referrals.some((r) => r.to_team_id === t.id));
 
-  const saveScore = async () => {
-    const n = Number(score);
-    if (!(n >= 0 && n <= 10)) { toast('bad', 'Score from 0 to 10.'); return; }
-    try { await recruitmentApi.saveScore(app.id, n, notes.trim()); toast('ok', 'Score saved.'); loadScores(); }
-    catch (e) { toast('bad', 'That didn’t save.', (e as Error).message); }
-  };
   const accept = async () => {
     setSaving(true);
     try { const r = await recruitmentApi.accept(app.id, app.accepted_team_id || acceptTeam); await refreshMembers(); toast('ok', `${app.applicant_name} added to ${r.team} as an Associate.`, 'Their team membership is active. Portal setup instructions are sent by email.'); onChanged(); }
@@ -233,15 +222,7 @@ function ApplicantSheet({ app, positions, decides, onClose, onChanged, onMove }:
           ))}
         </section>
 
-        <section className="grid gap-s3 border-t border-line pt-s4" aria-labelledby="scores">
-          <h3 id="scores" className="tx-label flex items-center gap-s1"><Star size={14} aria-hidden="true" />Interview scores {avg !== null && <b>(avg {avg})</b>}</h3>
-          <ul className="grid gap-s1">{scores.map((s) => <li key={s.id} className="text-body-sm"><b>{s.score}/10</b> · {memberName(s.interviewer_id)}{s.notes ? `: ${s.notes}` : ''}</li>)}</ul>
-          <div className="grid gap-s3 sm:grid-cols-[120px_minmax(0,1fr)]">
-            <TextInput label="Your score" type="number" min={0} max={10} step={0.5} value={score} onChange={(e) => setScore(e.target.value)} />
-            <TextInput label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </div>
-          <Button small variant="secondary" className="justify-self-start" onClick={saveScore}>Save my score</Button>
-        </section>
+        <InterviewSheet app={app} scores={scores} onSaved={loadScores} />
 
         {context?.referrals.length ? <section className="grid gap-s2 border-t border-line pt-s4"><h3 className="h4">Reallocations</h3>{context.referrals.map((r) => <div key={r.id} className="tx-card grid gap-s1"><p className="text-body-sm font-semibold">{team(r.from_team_id)?.name} → {team(r.to_team_id)?.name} · {r.status}</p>{r.notes && <p className="text-body-sm text-ink-2 whitespace-pre-line">{r.notes}</p>}</div>)}</section> : null}
         {contextError && <div role="alert" className="grid gap-s2"><p className="tx-help">{contextError}</p><div><Button small variant="secondary" onClick={loadContext}>Retry decision permissions</Button></div></div>}

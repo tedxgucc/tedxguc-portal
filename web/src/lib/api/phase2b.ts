@@ -4,7 +4,7 @@ import { DEMO } from '../env';
 import { db } from '../supabase';
 import type { InterviewAvailability } from '../interview-availability';
 import type {
-  Application, Role, ApplicationView, ApplicationDecisionContext, BoardPlan, Cycle, FileScope, HandoverRow, InterviewScore, InterviewSlot, LibFile,
+  Application, Role, ApplicationView, ApplicationDecisionContext, BoardPlan, Cycle, FileScope, HandoverRow, InterviewScore, InterviewSlot, ScoreInput, LibFile,
   FormAnswer, Order, OrderMethod, OrderPlaced, OrderView, Package, Position, Question, SalesRow, Stage,
 } from '../types';
 import { friendly, toApiError } from './errors';
@@ -57,7 +57,9 @@ export interface RecruitmentApi {
   saveAvailability(cycleId: string, teamId: string, schedule: InterviewAvailability, slots: { starts_at: string; ends_at: string; capacity?: number; bookable_from?: string | null }[]): Promise<{ added: number; skipped: number }>;
   deleteSlot(id: string): Promise<void>;
   listScores(applicationId: string): Promise<InterviewScore[]>;
-  saveScore(applicationId: string, score: number, notes: string): Promise<void>;
+  saveScore(applicationId: string, input: ScoreInput): Promise<void>;
+  getQuestions(cycleId: string, teamId: string): Promise<string[]>;
+  saveQuestions(cycleId: string, teamId: string, questions: string[]): Promise<void>;
   listBoardPlans(): Promise<BoardPlan[]>;
   saveBoardPlan(input: PlanInput): Promise<void>;
   scoreBoardPlan(id: string, score: number, notes: string): Promise<void>;
@@ -210,11 +212,18 @@ const liveRecruitment: RecruitmentApi = {
     await run(db().from('interview_slots').delete().eq('id', id));
   },
   async listScores(applicationId) {
-    return numify(await run<InterviewScore[]>(db().from('interview_scores').select('id, application_id, interviewer_id, score, notes').eq('application_id', applicationId)), ['score']);
+    return numify(await run<InterviewScore[]>(db().from('interview_scores').select('id, application_id, interviewer_id, score, notes, answers, verdict, reason, updated_at').eq('application_id', applicationId)), ['score']);
   },
-  async saveScore(applicationId, score, notes) {
+  async saveScore(applicationId, input) {
     const me = await uid();
-    await run(db().from('interview_scores').upsert({ application_id: applicationId, interviewer_id: me, score, notes }, { onConflict: 'application_id,interviewer_id' }));
+    await run(db().from('interview_scores').upsert({ application_id: applicationId, interviewer_id: me, ...input }, { onConflict: 'application_id,interviewer_id' }));
+  },
+  async getQuestions(cycleId, teamId) {
+    const rows = await run<{ questions: string[] }[]>(db().from('interview_question_sets').select('questions').eq('cycle_id', cycleId).eq('team_id', teamId));
+    return rows[0]?.questions ?? [];
+  },
+  async saveQuestions(cycleId, teamId, questions) {
+    await run(db().from('interview_question_sets').upsert({ cycle_id: cycleId, team_id: teamId, questions }, { onConflict: 'cycle_id,team_id' }));
   },
   async listBoardPlans() {
     return numify(await run<BoardPlan[]>(db().from('board_plans').select('id, cycle_id, user_id, target_role, team_id, division_id, answers, status, submitted_at, score, reviewer_notes').order('created_at', { ascending: false })), ['score']);

@@ -27,7 +27,7 @@ type Ord = Order & { token: string; pickup_code: string | null };
 type Store = {
   availability?: Record<string, InterviewAvailability>;
   referrals?: ApplicationReferral[];
-  cycles: Cycle[]; positions: Position[]; apps: App[]; slots: InterviewSlot[]; scores: InterviewScore[]; plans: BoardPlan[];
+  cycles: Cycle[]; positions: Position[]; apps: App[]; slots: InterviewSlot[]; scores: InterviewScore[]; qsets?: Record<string, string[]>; plans: BoardPlan[];
   files: LibFile[]; packages: Omit<Package, 'stock_left'>[]; orders: Ord[]; approvers: string[]; pickupScanners?: string[]; signupScanners?: { package_id: string; user_id: string; expires_at: string }[]; counter: number;
 };
 
@@ -65,7 +65,7 @@ function fresh(): Store {
       { id: 's3', cycle_id: 'c1', team_id: 't-md', starts_at: at(3, 12), ends_at: at(3, 12.33), location: 'Online', interviewer_ids: ['u-ex-md', 'u-cur-mc'], application_id: null },
       { id: 's4', cycle_id: 'c1', team_id: 't-lnp', starts_at: at(2, 15), ends_at: at(2, 15.33), location: 'GUC Building D', interviewer_ids: ['u-ex-lnp'], application_id: null },
     ],
-    scores: [{ id: 'sc1', application_id: 'a3', interviewer_id: 'u-cur-mc', score: 8, notes: 'Strong motion reel; ask about availability.' }],
+    scores: [{ id: 'sc1', application_id: 'a3', interviewer_id: 'u-cur-mc', score: 8, notes: 'Strong motion reel; ask about availability.', answers: [], verdict: null, reason: null }],
     plans: [
       { id: 'bp1', cycle_id: 'c2', user_id: 'u-as-md3', target_role: 'executive', team_id: 't-md', division_id: null, answers: { mission: 'A team that ships one piece of content every day.', kpis: '30 posts a month, 90% on-time delivery.', 'b-md-vision': 'Bold red, black and grain.' }, status: 'submitted', submitted_at: at(-1), score: null, reviewer_notes: null },
     ],
@@ -356,15 +356,24 @@ export const demoRecruitmentApi: RecruitmentApi = {
     if (!a || !canReview(u, a)) return [];
     return s().scores.filter((x) => x.application_id === applicationId);
   },
-  async saveScore(applicationId, score, notes) {
+  async saveScore(applicationId, input) {
+    const { score } = input;
     const u = me();
     const a = s().apps.find((x) => x.id === applicationId);
     if (!a || !canReview(u, a)) fail('not_allowed');
     if (!(score >= 0 && score <= 10)) fail('invalid_score', 'Score from 0 to 10.');
     const st = s();
     const existing = st.scores.find((x) => x.application_id === applicationId && x.interviewer_id === u.id);
-    if (existing) Object.assign(existing, { score, notes });
-    else st.scores.push({ id: rid('sc'), application_id: applicationId, interviewer_id: u.id, score, notes });
+    if (existing) Object.assign(existing, input);
+    else st.scores.push({ id: rid('sc'), application_id: applicationId, interviewer_id: u.id, ...input });
+    save();
+  },
+  async getQuestions(cycleId, teamId) {
+    return s().qsets?.[`${cycleId}:${teamId}`] ?? [];
+  },
+  async saveQuestions(cycleId, teamId, questions) {
+    const st = s();
+    (st.qsets ??= {})[`${cycleId}:${teamId}`] = questions;
     save();
   },
   async listBoardPlans() {

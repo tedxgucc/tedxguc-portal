@@ -285,7 +285,10 @@ export type ApplicationView = {
   teams: string[]; interview: SlotView | null; open_slots: SlotView[] | null;
 };
 export type InterviewSlot = { id: string; cycle_id: string; team_id: string; starts_at: string; ends_at: string; location: string | null; interviewer_ids: string[]; application_id: string | null };
-export type InterviewScore = { id: string; application_id: string; interviewer_id: string; score: number; notes: string | null };
+export type SheetAnswer = { q: string; a: string; r: number | null };
+export type Verdict = 'accept' | 'maybe' | 'reject';
+export type InterviewScore = { id: string; application_id: string; interviewer_id: string; score: number; notes: string | null; answers: SheetAnswer[]; verdict: Verdict | null; reason: string | null; updated_at?: string };
+export type ScoreInput = { score: number; notes: string; answers: SheetAnswer[]; verdict: Verdict | null; reason: string };
 export type BoardPlan = {
   id: string; cycle_id: string; user_id: string; target_role: 'executive' | 'curator'; team_id: string | null; division_id: string | null;
   answers: Record<string, string>; status: 'draft' | 'submitted'; submitted_at: string | null; score: number | null; reviewer_notes: string | null;
