@@ -100,11 +100,11 @@ export interface Api {
   signInWithEmail(email: string, password: string): Promise<void>;
   sendPasswordReset(email: string): Promise<void>;
   signOut(everywhere?: boolean): Promise<void>;
-  updateProfile(patch: { name?: string; major?: string | null; semester?: number | null; phone?: string | null; bio?: string | null; photo_url?: string | null }): Promise<void>;
+  updateProfile(patch: { name?: string; major?: string | null; semester?: number | null; phone?: string | null; bio?: string | null; photo_url?: string | null; cover_url?: string | null }): Promise<void>;
   /** My saved profile details, to fill the profile form. */
   getMyDetails(): Promise<{ major: string | null; semester: number | null; phone: string | null; bio: string | null }>;
   /** Upload my profile photo; returns its address. */
-  uploadAvatar(file: File): Promise<string>;
+  uploadAvatar(file: File, maxSide?: number): Promise<string>;
   /** Change my password while logged in (no email needed). */
   changePassword(password: string): Promise<void>;
   /** Sends a confirmation to the new address; the email changes once it's confirmed. */

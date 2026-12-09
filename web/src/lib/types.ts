@@ -15,6 +15,7 @@ export type Me = {
   name: string;
   email: string;
   photo_url: string | null;
+  cover_url?: string | null;
   role: Role | null; // null = alumni / no role this season
   team_id: string | null;
   team_ids?: string[];

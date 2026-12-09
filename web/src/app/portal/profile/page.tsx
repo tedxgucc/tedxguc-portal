@@ -1,6 +1,6 @@
 'use client';
 // Profile (FR-2.5) and session controls (FR-2.4).
-import { Camera, KeyRound, LogOut, MonitorSmartphone } from 'lucide-react';
+import { Camera, Image as ImageIcon, KeyRound, LogOut, MonitorSmartphone } from 'lucide-react';
 import { AccountSecurity } from '@/components/portal/AccountSecurity';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -62,6 +62,20 @@ export default function ProfilePage() {
       toast('ok', 'Photo updated.', 'Everyone in the portal sees it now.');
     } catch (x) { toast('bad', 'Photo not changed.', (x as Error).message); } finally { setBusy(null); }
   };
+  const coverRef = useRef<HTMLInputElement>(null);
+  const pickCover = async (picked: File | undefined) => {
+    if (!picked) return;
+    const file = await adjust(picked, { aspect: 4, title: 'Adjust your cover' });
+    if (!file) return;
+    setBusy('cover');
+    try { await api.updateProfile({ cover_url: await api.uploadAvatar(file, 1600) }); reload(); toast('ok', 'Cover updated.'); }
+    catch (x) { toast('bad', 'Cover not changed.', (x as Error).message); } finally { setBusy(null); }
+  };
+  const removeCover = async () => {
+    setBusy('cover');
+    try { await api.updateProfile({ cover_url: null }); reload(); toast('ok', 'Cover removed.'); }
+    catch (x) { toast('bad', 'Cover not removed.', (x as Error).message); } finally { setBusy(null); }
+  };
   const removePhoto = async () => {
     setBusy('photo');
     try { await api.updateProfile({ photo_url: null }); reload(); toast('ok', 'Photo removed.'); }
@@ -88,7 +102,13 @@ export default function ProfilePage() {
     <div className="grid gap-s5 max-w-[1080px]">
       {/* Header: cover, big photo, who you are */}
       <section className="tx-card !p-0 overflow-hidden">
-        <div className="profile-cover" aria-hidden="true" />
+        <div className="profile-cover" style={me.cover_url ? { backgroundImage: `url(${me.cover_url})` } : undefined}>
+          <div className="absolute right-s3 top-s3 flex gap-s2 z-[1]">
+            <input ref={coverRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { pickCover(e.target.files?.[0]); e.target.value = ''; }} />
+            <button type="button" className="profile-cover__btn" onClick={() => coverRef.current?.click()} disabled={busy === 'cover'}><ImageIcon size={16} aria-hidden="true" />{busy === 'cover' ? 'Saving…' : me.cover_url ? 'Change cover' : 'Add cover'}</button>
+            {me.cover_url && <button type="button" className="profile-cover__btn" onClick={removeCover} disabled={busy === 'cover'}>Remove</button>}
+          </div>
+        </div>
         <div className="px-s4 md:px-s6 pb-s5 pt-s3 flex flex-wrap items-end gap-s4">
           <div className="relative shrink-0 -mt-[72px]">
             <button type="button" onClick={() => fileRef.current?.click()} className="relative block bg-transparent border-0 p-0 cursor-pointer rounded-full profile-avatar" aria-label="Change profile photo" disabled={busy === 'photo'}>

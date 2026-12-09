@@ -235,3 +235,7 @@ body:has(.tx-shell) .tx-modal { border-radius: 28px 28px 0 0; }
 .profile-avatar { box-shadow: 0 0 0 5px var(--panel, var(--bg)); }
 .profile-avatar__cam { box-shadow: 0 0 0 3px var(--panel, var(--bg)); }
 .profile-preview { padding: 14px 16px; border-radius: 12px; background: var(--surface-1); }
+.profile-cover { background-size: cover; background-position: center; }
+.profile-cover[style*="url("]::after { display: none; }
+.profile-cover__btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: rgba(0, 0, 0, .45); color: #fff; font: 600 13px/1 var(--font-sans); cursor: pointer; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.profile-cover__btn:hover { background: rgba(0, 0, 0, .6); }

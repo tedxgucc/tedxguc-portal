@@ -105,14 +105,14 @@ export const supabaseApi: Api = {
     if (!data.user) return null;
     const season = await activeSeasonId();
     const [profile, membership] = await Promise.all([
-      run(db().from('users').select('id, name, email, photo_url').eq('id', data.user.id).maybeSingle()),
+      run(db().from('users').select('id, name, email, photo_url, cover_url').eq('id', data.user.id).maybeSingle()),
       season
         ? run(db().from('org_chart').select('role, team_id, team, team_kind, division_id, division, division_kind')
             .eq('user_id', data.user.id).eq('season_id', season).eq('status', 'active').maybeSingle())
         : Promise.resolve(null),
     ]);
     if (!profile) return null;
-    const p = profile as { id: string; name: string; email: string; photo_url: string | null };
+    const p = profile as { id: string; name: string; email: string; photo_url: string | null; cover_url: string | null };
     const m = membership as Record<string, string | null> | null;
     const roster = season ? await db().from('team_roster').select('team_id').eq('season_id', season).eq('user_id', data.user.id).eq('status', 'active') : { data: [], error: null };
     if (roster.error && !rosterUnavailable(roster.error)) throw toApiError(roster.error);
@@ -165,8 +165,8 @@ export const supabaseApi: Api = {
     if (Object.keys(rest).length) await run(db().from('users').update(rest).eq('id', id));
     if (phone !== undefined) await run(db().from('user_private').update({ phone }).eq('user_id', id));
   },
-  async uploadAvatar(original) {
-    const file = await shrinkImage(original, 600);
+  async uploadAvatar(original, maxSide = 600) {
+    const file = await shrinkImage(original, maxSide);
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new ApiError('invalid_image', 'Use a JPG, PNG or WebP photo.');
     if (file.size > 2 * 1024 * 1024) throw new ApiError('invalid_image', 'Keep your photo under 2 MB.');
     const path = `${await uid()}/${crypto.randomUUID()}.${file.type.split('/')[1].replace('jpeg', 'jpg')}`;

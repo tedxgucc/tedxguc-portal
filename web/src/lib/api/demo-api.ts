@@ -109,7 +109,7 @@ function meFrom(userId: string | null): Me | null {
   if (!mem) return null;
   const t = s().teams.find((x) => x.id === mem.team_id) ?? null;
   return {
-    id: mem.user_id, name: mem.name, email: fx.emailOf(mem.user_id), photo_url: mem.photo_url, role: mem.role,
+    id: mem.user_id, name: mem.name, email: fx.emailOf(mem.user_id), photo_url: mem.photo_url, cover_url: (mem as unknown as { cover_url?: string | null }).cover_url ?? null, role: mem.role,
     team_id: mem.team_id, team_ids: memberTeamIds(mem), team_name: mem.team, team_kind: t?.kind ?? null,
     division_id: mem.division_id, division_name: mem.division, division_kind: mem.division_kind,
   };
@@ -316,17 +316,17 @@ export const demoApi: Api = {
     const mem = s().members.find((x) => x.user_id === me.id)!;
     if (patch.name) mem.name = patch.name;
     const extra = mem as unknown as Record<string, unknown>;
-    for (const k of ['major', 'semester', 'phone', 'bio'] as const) if (patch[k] !== undefined) extra[k] = patch[k];
+    for (const k of ['major', 'semester', 'phone', 'bio', 'cover_url'] as const) if (patch[k] !== undefined) extra[k] = patch[k];
     if (patch.photo_url !== undefined) mem.photo_url = patch.photo_url;
     save();
   },
-  async uploadAvatar(file) {
+  async uploadAvatar(file, maxSide = 320) {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) fail('invalid_image', 'Use a JPG, PNG or WebP photo.');
     // Demo mode keeps the photo in this browser, so shrink it first.
     return new Promise<string>((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
-        const k = Math.min(1, 320 / Math.max(img.width, img.height));
+        const k = Math.min(1, maxSide / Math.max(img.width, img.height));
         const c = document.createElement('canvas');
         c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
         c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
