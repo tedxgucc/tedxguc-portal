@@ -37,6 +37,7 @@ export interface OrientationApi {
   listDays(cycleId: string): Promise<OrientationDay[]>;
   saveDay(input: DayInput): Promise<void>;
   deleteDay(id: string): Promise<void>;
+  sendReminder(dayId: string, location: string, note: string): Promise<{ sent: number; total: number }>;
   signUp(input: OrientationInput): Promise<void>;
   listSignups(cycleId: string): Promise<OrientationSignup[]>;
   setAttended(id: string, attended: boolean): Promise<void>;
@@ -71,6 +72,16 @@ const live: OrientationApi = {
     await run(id ? db().from('orientation_days').update(f).eq('id', id) : db().from('orientation_days').insert(f));
   },
   async deleteDay(id) { await run(db().from('orientation_days').delete().eq('id', id)); },
+  async sendReminder(dayId, location, note) {
+    const { data, error } = await db().functions.invoke('staff-actions', { body: { action: 'orientation_reminder', day_id: dayId, location, note } });
+    if (error) {
+      const ctx = (error as { context?: Response }).context;
+      const payload = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null;
+      if (payload?.error) throw new ApiError(payload.error, payload.message ?? payload.error);
+      throw toApiError(error);
+    }
+    return data as { sent: number; total: number };
+  },
   async signUp(input) {
     const { data, error } = await db().functions.invoke('public-forms', { body: { action: 'orientation', ...input } });
     if (error) {
@@ -126,6 +137,10 @@ const demo: OrientationApi = {
     if (input.id) Object.assign(s.days.find((d) => d.id === input.id)!, input);
     else s.days.push({ ...input, id: `od-${Math.random().toString(36).slice(2, 8)}` });
     save();
+  },
+  async sendReminder(dayId) {
+    const total = (await store()).signups.filter((r) => r.day_id === dayId).length;
+    return { sent: total, total };
   },
   async deleteDay(id) {
     if (!isChair()) fail('not_allowed');

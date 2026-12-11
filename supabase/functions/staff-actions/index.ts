@@ -13,7 +13,7 @@
 import { admin, asUser } from '../_shared/clients.ts';
 import { fromDbError, handle, HttpError, json } from '../_shared/http.ts';
 import {
-  sendApplicationNotice, sendNotice, sendBoardEmail, sendOrderConfirmed, sendOrderRejected, sendTicket,
+  sendApplicationNotice, sendNotice, sendPersonal, sendBoardEmail, sendOrderConfirmed, sendOrderRejected, sendTicket,
 } from '../_shared/email.ts';
 import { accountCode, passwordCode } from '../_shared/auth-links.ts';
 import type { ApplicationNotice } from '../_shared/templates.ts';
@@ -110,6 +110,32 @@ Deno.serve(handle(async (req) => {
       if (error) throw fromDbError(error);
       for (const a of data as ApplicationNotice[]) await sendApplicationNotice(a);
       return json({ ok: true, emailed: data.length, held_back: ids.length - data.length });
+    }
+
+    // Orientation reminder: every student signed up for one day gets
+    // "we're waiting for you" with their time and the place given here.
+    case 'orientation_reminder': {
+      const { data: roles } = await admin.from('org_chart').select('role').eq('user_id', auth.user.id).eq('status', 'active');
+      if (!roles?.some((r) => r.role === 'chairman' || r.role === 'curator')) throw new HttpError(403, 'not_allowed', 'Only the Chairman and Curators send reminders.');
+      const location = s('location').trim().slice(0, 200);
+      const note = s('note').trim().slice(0, 1000);
+      if (!location) throw new HttpError(400, 'invalid_request', 'Add the location.');
+      const { data: day, error: dayError } = await admin.from('orientation_days').select('id, starts_at, ends_at').eq('id', s('day_id')).single();
+      if (dayError || !day) throw new HttpError(404, 'not_found', 'That day no longer exists.');
+      // Read through the user's own access, so only people they can see are emailed.
+      const { data: people, error } = await db.from('orientation_signups').select('name, email').eq('day_id', day.id);
+      if (error) throw fromDbError(error);
+      await admin.from('orientation_days').update({ location }).eq('id', day.id);
+      const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', ...o });
+      const when = `${fmt(day.starts_at, { weekday: 'long', day: 'numeric', month: 'long' })}, ${fmt(day.starts_at, { hour: '2-digit', minute: '2-digit' })}–${fmt(day.ends_at, { hour: '2-digit', minute: '2-digit' })}`;
+      let sent = 0;
+      for (const p of people ?? []) {
+        const first = String(p.name).trim().split(/\s+/)[0];
+        const text = [`Hi ${first},`, `We're waiting for you at the TEDxGUC Orientation Day!`, `When: ${when}\nWhere: ${location}`, ...(note ? [note] : []), `See you there,\nTEDxGUC`].join('\n\n');
+        try { await sendPersonal(p.email, 'We’re waiting for you: TEDxGUC Orientation Day', text); sent++; }
+        catch (e) { console.error('orientation reminder', p.email, e); }
+      }
+      return json({ ok: true, sent, total: people?.length ?? 0 });
     }
 
     case 'delete_application': {

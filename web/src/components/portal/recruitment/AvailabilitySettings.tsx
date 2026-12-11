@@ -104,7 +104,7 @@ export function AvailabilitySettings({ cycles, teamIds, onSaved }: { cycles: Cyc
       <div className="grid gap-s3 sm:grid-cols-2 lg:grid-cols-5 border-t border-line pt-s4">
         <TextInput label="Publish from" type="date" value={draft.firstDate} disabled={busy} onChange={(e) => patch({ firstDate: e.target.value })} />
         <TextInput label="Publish through" type="date" value={draft.lastDate} disabled={busy} onChange={(e) => patch({ lastDate: e.target.value })} />
-        <Select label="Interview length" value={draft.duration} disabled={busy} onChange={(e) => patch({ duration: Number(e.target.value) })}>{[15, 20, 30, 45, 60].map((n) => <option key={n} value={n}>{n} minutes</option>)}</Select>
+        <Select label="Interview length" value={draft.duration} disabled={busy} onChange={(e) => patch({ duration: Number(e.target.value) })}>{[15, 20, 25, 30, 45, 60].map((n) => <option key={n} value={n}>{n} minutes</option>)}</Select>
         <Select label="Students per slot" value={draft.perSlot ?? 1} disabled={busy} onChange={(e) => patch({ perSlot: Number(e.target.value) })}><option value={1}>1 student</option><option value={2}>2 students at once</option></Select>
         <Select label="Break between" value={draft.gap} disabled={busy} onChange={(e) => patch({ gap: Number(e.target.value) })}>{[0, 5, 10, 15].map((n) => <option key={n} value={n}>{n ? `${n} minutes` : 'No break'}</option>)}</Select>
         <div className="sm:col-span-2 lg:col-span-5"><TextInput label="Room or meeting link" value={draft.location} disabled={busy} onChange={(e) => patch({ location: e.target.value })} placeholder="C3.201 or a Meet link" /></div>
@@ -124,7 +124,7 @@ export function AvailabilitySettings({ cycles, teamIds, onSaved }: { cycles: Cyc
 // The quick way: one date, a from–to window, length and students per slot.
 function QuickAdd({ cycleId, teamId, draft, onDone }: { cycleId: string; teamId: string; draft: InterviewAvailability; onDone: () => void }) {
   const toast = useToast();
-  const [q, setQ] = useState({ date: cairoDay(new Date()), from: '12:00', to: '15:00', duration: draft.duration || 20, perSlot: draft.perSlot ?? 1, location: draft.location, release: 'now' as 'now' | 'half', later: '' });
+  const [q, setQ] = useState({ date: cairoDay(new Date()), from: '12:00', to: '15:00', duration: 25, perSlot: draft.perSlot ?? 1, location: draft.location, release: 'now' as 'now' | 'half', later: '' });
   const [busy, setBusy] = useState(false);
   const slots = useMemo(() => {
     try {
@@ -146,7 +146,7 @@ function QuickAdd({ cycleId, teamId, draft, onDone }: { cycleId: string; teamId:
       <TextInput label="Date" type="date" value={q.date} onChange={(e) => setQ({ ...q, date: e.target.value })} />
       <TextInput label="From" type="time" value={q.from} onChange={(e) => setQ({ ...q, from: e.target.value })} />
       <TextInput label="To" type="time" value={q.to} onChange={(e) => setQ({ ...q, to: e.target.value })} />
-      <Select label="Each interview" value={q.duration} onChange={(e) => setQ({ ...q, duration: Number(e.target.value) })}>{[15, 20, 30, 45, 60].map((n) => <option key={n} value={n}>{n} min</option>)}</Select>
+      <Select label="Each interview" value={q.duration} onChange={(e) => setQ({ ...q, duration: Number(e.target.value) })}>{[15, 20, 25, 30, 45, 60].map((n) => <option key={n} value={n}>{n} min</option>)}</Select>
       <Select label="Students per slot" value={q.perSlot} onChange={(e) => setQ({ ...q, perSlot: Number(e.target.value) })}><option value={1}>1</option><option value={2}>2 at once</option></Select>
       <TextInput label="Room" value={q.location} onChange={(e) => setQ({ ...q, location: e.target.value })} placeholder="C3.201" />
     </div>

@@ -1,11 +1,11 @@
 'use client';
 // Orientation before a round: the Chairman sets the days, the board sees
 // who signed up for their teams and ticks who came.
-import { Copy, Plus, Trash2 } from 'lucide-react';
+import { Copy, Plus, Send, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePortal } from '@/components/portal/PortalContext';
 import { useToast } from '@/components/Toast';
-import { Button, Chip, EmptyState, Modal, Select, Skeleton, TextInput } from '@/components/ui';
+import { Button, Chip, EmptyState, Modal, Select, Skeleton, TextArea, TextInput } from '@/components/ui';
 import { api } from '@/lib/api';
 import { orientationApi, type OrientationDay, type OrientationSignup } from '@/lib/api/orientation';
 import { recruitmentApi } from '@/lib/api/phase2b';
@@ -23,6 +23,7 @@ export function OrientationTab() {
   const [days, setDays] = useState<OrientationDay[] | null>(null);
   const [rows, setRows] = useState<OrientationSignup[]>([]);
   const [adding, setAdding] = useState(false);
+  const [reminding, setReminding] = useState<OrientationDay | null>(null);
   const [dayFilter, setDayFilter] = useState('');
   const [teamFilter, setTeamFilter] = useState('');
   const [q, setQ] = useState('');
@@ -76,6 +77,7 @@ export function OrientationTab() {
       </div>
       <p className="text-caption text-ink-3 -mt-s3">The orientation page is not an event: it doesn’t show with the events. Share the link, or students find it from the Join page while orientation is coming up. Students sign up with their GUC ID and any email.</p>
 
+      {reminding && <ReminderDialog day={reminding} count={rows.filter((r) => r.day_id === reminding.id).length} onClose={() => setReminding(null)} onSent={() => { setReminding(null); load(); }} />}
       <section className="grid gap-s3">
         <h2 className="h4 uppercase">Days</h2>
         {days === null ? <Skeleton h={80} /> : days.length === 0 ? <p className="text-ink-2">No days yet.{chair ? ' Orientation usually runs on two days; add both.' : ''}</p> : (
@@ -86,7 +88,10 @@ export function OrientationTab() {
                 <li key={d.id} className="tx-card grid grid-cols-[minmax(0,1fr)_auto] gap-s3 items-center" style={{ padding: '12px 16px' }}>
                   <span className="grid min-w-0"><span className="font-semibold">{fmtDate(d.starts_at)} · {fmtTime(d.starts_at)}–{fmtTime(d.ends_at)}</span>
                     <span className="text-caption text-ink-3 truncate">{d.location ?? 'No place yet'} · {n}{d.capacity ? ` / ${d.capacity}` : ''} signed up{chair || me.role === 'curator' ? '' : ' (your teams)'}</span></span>
-                  {chair && <button className="tx-iconbtn" aria-label={`Remove ${fmtDate(d.starts_at)}`} onClick={() => removeDay(d)}><Trash2 size={18} /></button>}
+                  <span className="flex items-center gap-s1">
+                    {(chair || me.role === 'curator') && n > 0 && <Button small variant="secondary" onClick={() => setReminding(d)}><Send size={16} aria-hidden="true" />Send reminder</Button>}
+                    {chair && <button className="tx-iconbtn" aria-label={`Remove ${fmtDate(d.starts_at)}`} onClick={() => removeDay(d)}><Trash2 size={18} /></button>}
+                  </span>
                 </li>
               );
             })}
@@ -153,6 +158,39 @@ function DayModal({ cycleId, onClose, onSaved }: { cycleId: string; onClose: () 
         </div>
         <TextInput label="Place" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Building C, Hall C7.01" />
         <TextInput label="Seats (optional)" type="number" min={1} value={capacity} onChange={(e) => setCapacity(e.target.value)} help="Leave empty for no limit." />
+      </div>
+    </Modal>
+  );
+}
+
+// "We're waiting for you": asks where it is, then emails everyone signed up for that day.
+function ReminderDialog({ day, count, onClose, onSent }: { day: OrientationDay; count: number; onClose: () => void; onSent: () => void }) {
+  const toast = useToast();
+  const [location, setLocation] = useState(day.location ?? '');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    if (!location.trim()) { toast('bad', 'Add the location.'); return; }
+    setBusy(true);
+    try {
+      const r = await orientationApi.sendReminder(day.id, location.trim(), note.trim());
+      toast('ok', `Reminder sent to ${r.sent} of ${r.total}.`, r.sent < r.total ? 'Some emails didn’t go out; try again later for them.' : undefined);
+      onSent();
+    } catch (e) { toast('bad', 'Reminder not sent.', (e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const first = 'Ahmed';
+  return (
+    <Modal open title="Send a reminder" onClose={() => { if (!busy) onClose(); }}
+      actions={<><Button variant="secondary" disabled={busy} onClick={onClose}>Cancel</Button><Button loading={busy} onClick={send}><Send size={16} aria-hidden="true" />Send to {count}</Button></>}>
+      <div className="grid gap-s4">
+        <p className="text-body-sm text-ink-2">Everyone signed up for <b>{fmtDate(day.starts_at)} · {fmtTime(day.starts_at)}–{fmtTime(day.ends_at)}</b> gets an email.</p>
+        <TextInput label="Where is it?" value={location} maxLength={200} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Hall H19, Building B" help="Saved on the day too." />
+        <TextArea label="Anything else? (optional)" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Use gate 3. Bring your GUC ID." />
+        <div className="tx-card tx-card--outline text-body-sm whitespace-pre-line" aria-label="Email preview">
+          <span className="tx-label">Preview</span>
+          {`\nHi ${first},\n\nWe're waiting for you at the TEDxGUC Orientation Day!\n\nWhen: ${fmtDate(day.starts_at)}, ${fmtTime(day.starts_at)}–${fmtTime(day.ends_at)}\nWhere: ${location.trim() || '…'}${note.trim() ? `\n\n${note.trim()}` : ''}\n\nSee you there,\nTEDxGUC`}
+        </div>
       </div>
     </Modal>
   );
