@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { orientationApi, type OrientationDay, type OrientationSignup } from '@/lib/api/orientation';
 import { recruitmentApi } from '@/lib/api/phase2b';
 import { BASE_PATH } from '@/lib/env';
+import { downloadXlsx } from '@/lib/xlsx';
 import { fmtDate, fmtTime, fromLocalInput } from '@/lib/format';
 import type { Cycle, Team } from '@/lib/types';
 
@@ -63,10 +64,22 @@ export function OrientationTab() {
     try { await orientationApi.setAttended(r.id, !r.attended); } catch (e) { toast('bad', 'That didn’t save.', (e as Error).message); load(); }
   };
   const copyLink = () => { navigator.clipboard?.writeText(`${location.origin}${BASE_PATH}/orientation/`); toast('ok', 'Sign-up link copied.'); };
-  const exportCsv = () => {
-    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
-    const lines = [['Name', 'GUC ID', 'Email', 'Major', 'Day', 'Teams', 'Attended'].join(','), ...shown.map((r) => [r.name, r.guc_id, r.email, r.major ?? '', fmtDate(days?.find((d) => d.id === r.day_id)?.starts_at ?? r.created_at), r.team_ids.map(teamName).join(' / '), r.attended ? 'yes' : 'no'].map((v) => esc(String(v))).join(','))];
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })); a.download = 'orientation-signups.csv'; a.click();
+  const exportCsv = async () => {
+    const round = cycles.find((c) => c.id === cycleId)?.name ?? 'Orientation';
+    const tidy = (n: string) => n.trim().replace(/\s+/g, ' ').replace(/\b\p{Ll}/gu, (c) => c.toUpperCase());
+    const dayOf = (id: string) => days?.find((d) => d.id === id);
+    try {
+      await downloadXlsx(`TEDxGUC orientation sign-ups - ${round}`, {
+        title: 'Orientation sign-ups',
+        subtitle: `${round} · ${shown.length} student${shown.length === 1 ? '' : 's'} · exported ${fmtDate(new Date().toISOString(), { year: true })}`,
+        sheetName: 'Sign-ups',
+        columns: [{ header: '#', width: 6 }, { header: 'Name', width: 28 }, { header: 'GUC ID', width: 12 }, { header: 'Email', width: 38 }, { header: 'Major', width: 26 }, { header: 'Day', width: 22 }, { header: 'Interested in', width: 44 }, { header: 'Came', width: 9 }],
+        rows: shown.map((r, i) => {
+          const d = dayOf(r.day_id);
+          return [i + 1, tidy(r.name), r.guc_id, r.email, r.major ?? '', d ? `${fmtDate(d.starts_at)} · ${fmtTime(d.starts_at)}` : '', r.team_ids.map(teamName).join(', '), r.attended ? 'Yes' : 'No'];
+        }),
+      });
+    } catch (e) { toast('bad', 'Download failed.', (e as Error).message); }
   };
 
   return (
@@ -103,7 +116,7 @@ export function OrientationTab() {
       <section className="grid gap-s3">
         <div className="flex flex-wrap items-end justify-between gap-s3">
           <h2 className="h4 uppercase">Signed up · {shown.length === rows.length ? rows.length : `${shown.length} of ${rows.length}`}</h2>
-          {!!shown.length && <Button variant="secondary" small onClick={exportCsv}>Download CSV</Button>}
+          {!!shown.length && <Button variant="secondary" small onClick={exportCsv}>Download Excel</Button>}
         </div>
         <div className="flex flex-wrap items-end gap-s3">
           <div className="min-w-[200px] flex-1 max-w-[320px]"><TextInput label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, GUC ID, email, major" /></div>
