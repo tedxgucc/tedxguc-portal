@@ -160,6 +160,15 @@ export async function sendPlain(to: string, subject: string, text: string, kicke
   await send(to, subject, mail.html, mail.text, [], { replyTo });
 }
 
+// Orientation reminder: the same branded layout as the interview email.
+export async function sendOrientationReminder(to: string, d: { name: string; when: string; location: string; note: string }) {
+  const first = d.name.trim().split(/\s+/)[0];
+  const mail = layout({ kicker: 'TEDxGUC Orientation Day', title: `We're waiting for you, ${first}`, preheader: `${d.when} · ${d.location}`,
+    intro: ['Your TEDxGUC Orientation Day is coming up. Here is when and where.', ...(d.note ? [d.note] : [])],
+    details: [['When', d.when], ['Where', d.location], ['Name', d.name]] });
+  await send(to, 'We’re waiting for you: TEDxGUC Orientation Day', mail.html, mail.text);
+}
+
 // A personal-looking email: plain paragraphs, no logo, images, colours or buttons.
 // Gmail tends to file designed emails under Promotions; this one reads like a normal message.
 export async function sendPersonal(to: string, subject: string, text: string, replyTo?: string) {

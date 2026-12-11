@@ -13,7 +13,7 @@
 import { admin, asUser } from '../_shared/clients.ts';
 import { fromDbError, handle, HttpError, json } from '../_shared/http.ts';
 import {
-  sendApplicationNotice, sendNotice, sendPersonal, sendBoardEmail, sendOrderConfirmed, sendOrderRejected, sendTicket,
+  sendApplicationNotice, sendNotice, sendOrientationReminder, sendBoardEmail, sendOrderConfirmed, sendOrderRejected, sendTicket,
 } from '../_shared/email.ts';
 import { accountCode, passwordCode } from '../_shared/auth-links.ts';
 import type { ApplicationNotice } from '../_shared/templates.ts';
@@ -130,9 +130,7 @@ Deno.serve(handle(async (req) => {
       const when = `${fmt(day.starts_at, { weekday: 'long', day: 'numeric', month: 'long' })}, ${fmt(day.starts_at, { hour: '2-digit', minute: '2-digit' })}–${fmt(day.ends_at, { hour: '2-digit', minute: '2-digit' })}`;
       let sent = 0;
       for (const p of people ?? []) {
-        const first = String(p.name).trim().split(/\s+/)[0];
-        const text = [`Hi ${first},`, `We're waiting for you at the TEDxGUC Orientation Day!`, `When: ${when}\nWhere: ${location}`, ...(note ? [note] : []), `See you there,\nTEDxGUC`].join('\n\n');
-        try { await sendPersonal(p.email, 'We’re waiting for you: TEDxGUC Orientation Day', text); sent++; }
+        try { await sendOrientationReminder(p.email, { name: String(p.name), when, location, note }); sent++; }
         catch (e) { console.error('orientation reminder', p.email, e); }
       }
       return json({ ok: true, sent, total: people?.length ?? 0 });
