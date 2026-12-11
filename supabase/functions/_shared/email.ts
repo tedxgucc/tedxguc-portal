@@ -14,27 +14,28 @@ import {
 // Tickets come from EMAIL_FROM (tickets@…); everything else from no-reply@ on the same domain.
 const ticketsFrom = Deno.env.get('EMAIL_FROM') ?? 'TEDxGUC <tickets@example.com>';
 const noReplyFrom = ticketsFrom.replace(/<[^@>]+@/, '<no-reply@');
-type SendOpts = { tickets?: boolean; replyTo?: string };
+type SendOpts = { tickets?: boolean; replyTo?: string; bcc?: string[] };
 const siteUrl = Deno.env.get('SITE_URL') ?? 'http://localhost:3000';
 
 type Attachment = { filename: string; content: string; content_id?: string };
 
-async function send(to: string, subject: string, html: string, text: string, attachments: Attachment[] = [], opts: SendOpts = {}) {
+async function send(to: string, subject: string, html: string, text: string, attachments: Attachment[] = [], opts: SendOpts = {}): Promise<boolean> {
   const from = opts.tickets ? ticketsFrom : noReplyFrom;
   const key = Deno.env.get('RESEND_API_KEY');
   if (!key) {
-    console.log(`[email not sent: no RESEND_API_KEY] to=${to} subject=${subject}\n${text}`);
-    return;
+    console.log(`[email not sent: no RESEND_API_KEY] to=${to} bcc=${opts.bcc?.length ?? 0} subject=${subject}\n${text}`);
+    return true;
   }
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from, to, subject, html, text, attachments, ...(opts.replyTo ? { reply_to: opts.replyTo } : {}) }),
+    body: JSON.stringify({ from, to, subject, html, text, attachments, ...(opts.replyTo ? { reply_to: opts.replyTo } : {}), ...(opts.bcc?.length ? { bcc: opts.bcc } : {}) }),
   });
   if (!res.ok) {
     // The record is already saved; the person can ask for the link again.
     console.error('Email failed', res.status, await res.text());
   }
+  return res.ok;
 }
 
 export const statusUrl = (token: string) => `${siteUrl}/tickets?t=${token}`;
@@ -160,13 +161,21 @@ export async function sendPlain(to: string, subject: string, text: string, kicke
   await send(to, subject, mail.html, mail.text, [], { replyTo });
 }
 
-// Orientation reminder: the same branded layout as the interview email.
-export async function sendOrientationReminder(to: string, d: { name: string; when: string; location: string; note: string }) {
-  const first = d.name.trim().split(/\s+/)[0];
-  const mail = layout({ kicker: 'TEDxGUC Orientation Day', title: `We're waiting for you, ${first}`, preheader: `${d.when} · ${d.location}`,
+// Orientation reminder: one shared email (the same branded layout as the
+// interview email), sent To the organiser with the students in Bcc, in
+// batches of 49 (Resend's 50-recipient cap), spaced under its rate limit.
+// Returns how many students were in batches that went out.
+export async function sendOrientationReminderBcc(organiser: string, students: string[], d: { when: string; location: string; note: string }) {
+  const mail = layout({ kicker: 'TEDxGUC Orientation Day', title: 'We’re waiting for you!', preheader: `${d.when} · ${d.location}`,
     intro: ['Your TEDxGUC Orientation Day is coming up. Here is when and where.', ...(d.note ? [d.note] : [])],
-    details: [['When', d.when], ['Where', d.location], ['Name', d.name]] });
-  await send(to, 'We’re waiting for you: TEDxGUC Orientation Day', mail.html, mail.text);
+    details: [['When', d.when], ['Where', d.location]] });
+  let sent = 0;
+  for (let i = 0; i < students.length; i += 49) {
+    const batch = students.slice(i, i + 49);
+    if (i) await new Promise((r) => setTimeout(r, 600));
+    if (await send(organiser, 'We’re waiting for you: TEDxGUC Orientation Day', mail.html, mail.text, [], { bcc: batch })) sent += batch.length;
+  }
+  return sent;
 }
 
 // A personal-looking email: plain paragraphs, no logo, images, colours or buttons.

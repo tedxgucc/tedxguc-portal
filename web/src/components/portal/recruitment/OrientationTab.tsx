@@ -192,18 +192,17 @@ function ReminderDialog({ day, count, onClose, onSent }: { day: OrientationDay; 
     } catch (e) { toast('bad', 'Reminder not sent.', (e as Error).message); }
     finally { setBusy(false); }
   };
-  const first = 'Ahmed';
   return (
     <Modal open title="Send a reminder" onClose={() => { if (!busy) onClose(); }}
       actions={<><Button variant="secondary" disabled={busy} onClick={onClose}>Cancel</Button><Button loading={busy} onClick={send}><Send size={16} aria-hidden="true" />Send to {count}</Button></>}>
       <div className="grid gap-s4">
-        <p className="text-body-sm text-ink-2">Everyone signed up for <b>{fmtDate(day.starts_at)} · {fmtTime(day.starts_at)}–{fmtTime(day.ends_at)}</b> gets an email.</p>
+        <p className="text-body-sm text-ink-2">Everyone signed up for <b>{fmtDate(day.starts_at)} · {fmtTime(day.starts_at)}–{fmtTime(day.ends_at)}</b> gets the same email in Bcc (they can’t see each other). You get it as the To, as your copy.</p>
         <TextInput label="Where is it?" value={location} maxLength={200} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Hall H19, Building B" help="Saved on the day too." />
         <TextArea label="Anything else? (optional)" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Use gate 3. Bring your GUC ID." />
         <div aria-label="Email preview" style={{ background: '#fff', color: '#171717', borderRadius: 12, overflow: 'hidden', border: '1px solid #dedbd8' }}>
           <div style={{ padding: '14px 18px', borderTop: '6px solid #eb0028', borderBottom: '1px solid #eee' }}>
             <p style={{ fontSize: 11, letterSpacing: '.12em', color: '#eb0028', fontWeight: 700 }}>TEDXGUC ORIENTATION DAY</p>
-            <p style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>We&apos;re waiting for you, {first}</p>
+            <p style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>We&apos;re waiting for you!</p>
           </div>
           <div style={{ padding: '14px 18px', display: 'grid', gap: 10, fontSize: 14 }}>
             <p>Your TEDxGUC Orientation Day is coming up. Here is when and where.</p>
@@ -211,7 +210,6 @@ function ReminderDialog({ day, count, onClose, onSent }: { day: OrientationDay; 
             <dl style={{ display: 'grid', gridTemplateColumns: '70px 1fr', gap: '6px 12px' }}>
               <dt style={{ color: '#635f5c' }}>When</dt><dd style={{ fontWeight: 700 }}>{fmtDate(day.starts_at)}, {fmtTime(day.starts_at)}–{fmtTime(day.ends_at)}</dd>
               <dt style={{ color: '#635f5c' }}>Where</dt><dd style={{ fontWeight: 700 }}>{location.trim() || '…'}</dd>
-              <dt style={{ color: '#635f5c' }}>Name</dt><dd>{first} …</dd>
             </dl>
           </div>
         </div>

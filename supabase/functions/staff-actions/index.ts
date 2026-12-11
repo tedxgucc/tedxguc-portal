@@ -13,7 +13,7 @@
 import { admin, asUser } from '../_shared/clients.ts';
 import { fromDbError, handle, HttpError, json } from '../_shared/http.ts';
 import {
-  sendApplicationNotice, sendNotice, sendOrientationReminder, sendBoardEmail, sendOrderConfirmed, sendOrderRejected, sendTicket,
+  sendApplicationNotice, sendNotice, sendOrientationReminderBcc, sendBoardEmail, sendOrderConfirmed, sendOrderRejected, sendTicket,
 } from '../_shared/email.ts';
 import { accountCode, passwordCode } from '../_shared/auth-links.ts';
 import type { ApplicationNotice } from '../_shared/templates.ts';
@@ -128,12 +128,10 @@ Deno.serve(handle(async (req) => {
       await admin.from('orientation_days').update({ location }).eq('id', day.id);
       const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', ...o });
       const when = `${fmt(day.starts_at, { weekday: 'long', day: 'numeric', month: 'long' })}, ${fmt(day.starts_at, { hour: '2-digit', minute: '2-digit' })}–${fmt(day.ends_at, { hour: '2-digit', minute: '2-digit' })}`;
-      let sent = 0;
-      for (const p of people ?? []) {
-        try { await sendOrientationReminder(p.email, { name: String(p.name), when, location, note }); sent++; }
-        catch (e) { console.error('orientation reminder', p.email, e); }
-      }
-      return json({ ok: true, sent, total: people?.length ?? 0 });
+      // One shared email: students in Bcc (they don't see each other), the sender in To.
+      const emails = [...new Set((people ?? []).map((p) => String(p.email).toLowerCase()))];
+      const sent = await sendOrientationReminderBcc(auth.user.email ?? 'no-reply@tedxguc.org', emails, { when, location, note });
+      return json({ ok: true, sent, total: emails.length });
     }
 
     case 'delete_application': {
