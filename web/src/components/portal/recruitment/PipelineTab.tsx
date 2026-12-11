@@ -2,14 +2,15 @@
 // Pipeline (FR-4.3, 4.4, 4.5, 4.6): Applied → Screened → Interview → Accepted / Rejected.
 // Curators and the Chairman move stages; Executives accept applicants
 // into their own team and send reallocation referrals.
-import { Check, ExternalLink, FileText, Send, Trash2, UserCheck, X } from 'lucide-react';
+import { Check, Download, ExternalLink, FileText, Send, Trash2, UserCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePortal } from '@/components/portal/PortalContext';
 import { useToast } from '@/components/Toast';
 import { Button, Chip, EmptyState, Modal, Select, Skeleton, TextArea, TextInput } from '@/components/ui';
 import { recruitmentApi } from '@/lib/api/phase2b';
-import { fmtRelative } from '@/lib/format';
+import { fmtDate, fmtRelative } from '@/lib/format';
+import { downloadXlsx } from '@/lib/xlsx';
 import { canManageTeam } from '@/lib/roles';
 import { InterviewSheet } from './InterviewSheet';
 import type { Application, ApplicationDecisionContext, Cycle, InterviewScore, Position, Stage } from '@/lib/types';
@@ -63,6 +64,28 @@ export function PipelineTab({ decisionsOnly = false }: { decisionsOnly?: boolean
       load();
     } catch (e) { toast('bad', 'That didn’t save.', (e as Error).message); }
   };
+  // Excel: follows the round, team and stage filters. With "All my teams",
+  // the first tab has everyone and each team gets its own tab.
+  const download = async () => {
+    const stageName = (s: Stage) => STAGES.find((x) => x.s === s)?.label ?? s;
+    const tidy = (n: string) => n.trim().replace(/\s+/g, ' ').replace(/\b\p{Ll}/gu, (c) => c.toUpperCase());
+    const columns = [{ header: '#', width: 6 }, { header: 'Name', width: 28 }, { header: 'GUC ID', width: 12 }, { header: 'Major', width: 26 }, { header: 'Email', width: 36 }, { header: 'Phone', width: 16 },
+      { header: '1st choice', width: 26 }, { header: '2nd choice', width: 26 }, { header: 'Stage', width: 13 }, { header: 'Accepted into', width: 24 }, { header: 'Applied', width: 14 }];
+    const rowsOf = (list: Application[]) => list.map((a, i) => [i + 1, tidy(a.applicant_name), a.answers.guc_id ?? '', a.answers.major ?? '', a.applicant_email, a.applicant_phone ?? '',
+      team(a.team_choices[0])?.name ?? '', a.team_choices[1] ? team(a.team_choices[1])?.name ?? '' : '', stageName(a.stage), a.accepted_team_id ? team(a.accepted_team_id)?.name ?? '' : '', fmtDate(a.created_at)]);
+    const round = cycle?.name ?? 'Round';
+    const sub = (n: number) => `${round}${stage ? ` · ${stageName(stage)}` : ''} · ${n} applicant${n === 1 ? '' : 's'} · exported ${fmtDate(new Date().toISOString(), { year: true })}`;
+    const one = teamFilter ? team(teamFilter)?.name ?? 'Team' : null;
+    const sheets = [{ title: one ? `${one} applicants` : 'Applicants', subtitle: sub(shown.length), sheetName: one ?? 'All applicants', columns, rows: rowsOf(shown) }];
+    if (!teamFilter && visibleTeams.length > 1) {
+      for (const t of visibleTeams) {
+        const list = shown.filter((a) => inTeam(a, t.id));
+        if (list.length) sheets.push({ title: `${t.name} applicants`, subtitle: sub(list.length), sheetName: t.name, columns, rows: rowsOf(list) });
+      }
+    }
+    try { await downloadXlsx(`TEDxGUC applicants - ${one ?? 'all teams'} - ${round}`, sheets); }
+    catch (e) { toast('bad', 'Download failed.', (e as Error).message); }
+  };
   const release = async () => {
     try { const n = await recruitmentApi.releaseRejections(cycleId); toast('ok', n ? `Sent ${n} rejection email${n > 1 ? 's' : ''} for this round.` : 'Nothing to send.', 'Includes all teams. Later rejections in this round are emailed straight away.'); load(); }
     catch (e) { toast('bad', 'That didn’t send.', (e as Error).message); }
@@ -84,6 +107,12 @@ export function PipelineTab({ decisionsOnly = false }: { decisionsOnly?: boolean
           <option value="">All stages</option>{STAGES.map((s) => <option key={s.s} value={s.s}>{s.label} ({count(s.s)})</option>)}
         </Select>
       </div>
+      {shown.length > 0 && (
+        <div className="flex flex-wrap items-center gap-s3 -mt-s1">
+          <Button small variant="secondary" onClick={download}><Download size={16} aria-hidden="true" />Download Excel</Button>
+          <span className="text-caption text-ink-3">{teamFilter ? `${team(teamFilter)?.name} only` : visibleTeams.length > 1 ? 'All applicants, plus a tab for each team' : 'Your applicants'}{stage ? `, ${STAGES.find((x) => x.s === stage)?.label}` : ''} · {shown.length}</span>
+        </div>
+      )}
 
       <div className="grid grid-cols-3 sm:grid-cols-5 gap-s2" aria-label="Stage counts">
         {STAGES.slice(0, 5).map((s) => (

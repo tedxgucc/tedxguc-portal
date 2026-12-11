@@ -69,10 +69,54 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
-export async function makeXlsx(input: SheetInput): Promise<Blob> {
+const HEAD = 5; // logo row 1, title row 2, subtitle row 3, gap row 4, headings row 5
+const sheetName = (s: string, used: Set<string>) => {
+  const base = (s || 'Sheet').replace(/[\\/?*[\]:]/g, ' ').trim().slice(0, 31) || 'Sheet';
+  let n = base, i = 2;
+  while (used.has(n.toLowerCase())) n = `${base.slice(0, 27)} (${i++})`;
+  used.add(n.toLowerCase());
+  return n;
+};
+const DRAWING = (logo: boolean) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${logo ? `<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>95250</xdr:rowOff></xdr:from><xdr:ext cx="1781175" cy="285750"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="TEDxGUC"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1781175" cy="285750"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>` : ''}</xdr:wsDr>`;
+
+/** One workbook with a branded tab per sheet (logo, title, red headings, filters). */
+export async function makeXlsxBook(sheets: SheetInput[]): Promise<Blob> {
+  let logo: Uint8Array | null = null;
+  try { const r = await fetch(`${BASE_PATH}/brand/tedxguc-lockup-black.png`); if (r.ok) logo = new Uint8Array(await r.arrayBuffer()); } catch { /* no logo */ }
+  const used = new Set<string>();
+  const built = sheets.map((s) => ({ ...sheetXml(s), name: esc(sheetName(s.sheetName ?? s.title, used)) }));
+  const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const files: { name: string; data: Uint8Array }[] = [
+    { name: '[Content_Types].xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${built.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/drawings/drawing${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('')}</Types>`) },
+    { name: '_rels/.rels', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`) },
+    { name: 'xl/workbook.xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><sheets>${built.map((b, i) => `<sheet name="${b.name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><definedNames>${built.map((b, i) => `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${b.name.replace(/'/g, "''")}'!$A$${HEAD}:$${b.last}$${b.lastRow}</definedName>`).join('')}</definedNames></workbook>`) },
+    { name: 'xl/_rels/workbook.xml.rels', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${built.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${built.length + 1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`) },
+    { name: 'xl/styles.xml', data: enc.encode(STYLES) },
+  ];
+  built.forEach((b, i) => {
+    files.push(
+      { name: `xl/worksheets/sheet${i + 1}.xml`, data: enc.encode(b.xml) },
+      { name: `xl/worksheets/_rels/sheet${i + 1}.xml.rels`, data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/drawing" Target="../drawings/drawing${i + 1}.xml"/></Relationships>`) },
+      { name: `xl/drawings/drawing${i + 1}.xml`, data: enc.encode(DRAWING(!!logo)) },
+      { name: `xl/drawings/_rels/drawing${i + 1}.xml.rels`, data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${logo ? `<Relationship Id="rId1" Type="${R}/image" Target="../media/logo.png"/>` : ''}</Relationships>`) },
+    );
+  });
+  if (logo) files.push({ name: 'xl/media/logo.png', data: logo });
+  return zip(files);
+}
+
+export const makeXlsx = (input: SheetInput) => makeXlsxBook([input]);
+
+function sheetXml(input: SheetInput) {
   const n = input.columns.length;
   const last = col(n - 1);
-  const HEAD = 5; // logo row 1, title row 2, subtitle row 3, gap row 4, headings row 5
   const cell = (ref: string, v: unknown, s: number) => {
     if (v === null || v === undefined || v === '') return `<c r="${ref}" s="${s}"/>`;
     if (typeof v === 'number' && Number.isFinite(v)) return `<c r="${ref}" s="${s}"><v>${v}</v></c>`;
@@ -102,33 +146,11 @@ export async function makeXlsx(input: SheetInput): Promise<Blob> {
 <drawing r:id="rId1"/>
 </worksheet>`;
 
-  let logo: Uint8Array | null = null;
-  try { const r = await fetch(`${BASE_PATH}/brand/tedxguc-lockup-black.png`); if (r.ok) logo = new Uint8Array(await r.arrayBuffer()); } catch { /* no logo */ }
-  const name = esc((input.sheetName ?? 'Sheet1').slice(0, 31).replace(/[\\/?*[\]:]/g, ' '));
-  const files: { name: string; data: Uint8Array }[] = [
-    { name: '[Content_Types].xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>`) },
-    { name: '_rels/.rels', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`) },
-    { name: 'xl/workbook.xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${name.replace(/'/g, "''")}'!$A$${HEAD}:$${last}$${lastRow}</definedName></definedNames></workbook>`) },
-    { name: 'xl/_rels/workbook.xml.rels', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`) },
-    { name: 'xl/styles.xml', data: enc.encode(STYLES) },
-    { name: 'xl/worksheets/sheet1.xml', data: enc.encode(sheet) },
-    { name: 'xl/worksheets/_rels/sheet1.xml.rels', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`) },
-    { name: 'xl/drawings/drawing1.xml', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${logo ? `<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>95250</xdr:rowOff></xdr:from><xdr:ext cx="1781175" cy="285750"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="TEDxGUC"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1781175" cy="285750"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>` : ''}</xdr:wsDr>`) },
-    { name: 'xl/drawings/_rels/drawing1.xml.rels', data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${logo ? '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/logo.png"/>' : ''}</Relationships>`) },
-  ];
-  if (logo) files.push({ name: 'xl/media/logo.png', data: logo });
-  return zip(files);
+  return { xml: sheet, last, lastRow };
 }
 
-export async function downloadXlsx(fileName: string, input: SheetInput) {
-  const blob = await makeXlsx(input);
+export async function downloadXlsx(fileName: string, input: SheetInput | SheetInput[]) {
+  const blob = await makeXlsxBook(Array.isArray(input) ? input : [input]);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = fileName.endsWith('.xlsx') ? fileName : `${fileName}.xlsx`;
