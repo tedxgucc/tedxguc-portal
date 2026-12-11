@@ -35,7 +35,7 @@ function normalizedRanges(ranges: TimeRange[], label: string): TimeRange[] {
 export function availabilitySlots(schedule: InterviewAvailability, toInstant: (wall: string) => string, now = Date.now()) {
   if (!validDate(schedule.firstDate) || !validDate(schedule.lastDate) || schedule.lastDate < schedule.firstDate) throw new Error('Choose a valid publishing date range.');
   if (Date.parse(schedule.lastDate) - Date.parse(schedule.firstDate) > 55 * DAY) throw new Error('Publish up to 8 weeks at a time.');
-  if (![15, 20, 30, 45, 60].includes(schedule.duration) || ![0, 5, 10, 15].includes(schedule.gap)) throw new Error('Choose a valid interview length and break.');
+  if (![15, 20, 25, 30, 45, 60].includes(schedule.duration) || ![0, 5, 10, 15].includes(schedule.gap)) throw new Error('Choose a valid interview length and break.');
   if (schedule.weekly.length !== 7) throw new Error('Set availability for all seven days.');
   const weekly = schedule.weekly.map((ranges, i) => normalizedRanges(ranges, WEEKDAYS[i]));
   const dates = new Set<string>();
