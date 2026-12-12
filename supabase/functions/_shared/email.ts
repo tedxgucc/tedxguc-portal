@@ -5,6 +5,8 @@ import QRCode from 'npm:qrcode@1.5.4';
 import { initWasm, Resvg } from 'npm:@resvg/resvg-wasm@2.6.2';
 import { ticketSvg } from './ticket-svg.ts';
 import { ticketTier } from './event-registration.ts';
+import { admin } from './clients.ts';
+import { postToResend, wakeQueue } from './email-queue.ts';
 import {
   applicationEmail, layout, noticeEmail, orderConfirmedEmail, orderPlacedEmail, orderRejectedEmail,
   statusLinkEmail, ticketEmail, waitlistEmail,
@@ -14,7 +16,7 @@ import {
 // Tickets come from EMAIL_FROM (tickets@…); everything else from no-reply@ on the same domain.
 const ticketsFrom = Deno.env.get('EMAIL_FROM') ?? 'TEDxGUC <tickets@example.com>';
 const noReplyFrom = ticketsFrom.replace(/<[^@>]+@/, '<no-reply@');
-type SendOpts = { tickets?: boolean; replyTo?: string; bcc?: string[] };
+type SendOpts = { tickets?: boolean; replyTo?: string; bcc?: string[]; priority?: number; expiresInMinutes?: number };
 const siteUrl = Deno.env.get('SITE_URL') ?? 'http://localhost:3000';
 
 type Attachment = { filename: string; content: string; content_id?: string };
@@ -26,16 +28,18 @@ async function send(to: string, subject: string, html: string, text: string, att
     console.log(`[email not sent: no RESEND_API_KEY] to=${to} bcc=${opts.bcc?.length ?? 0} subject=${subject}\n${text}`);
     return true;
   }
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from, to, subject, html, text, attachments, ...(opts.replyTo ? { reply_to: opts.replyTo } : {}), ...(opts.bcc?.length ? { bcc: opts.bcc } : {}) }),
+  const payload = { from, to, subject, html, text, attachments, ...(opts.replyTo ? { reply_to: opts.replyTo } : {}), ...(opts.bcc?.length ? { bcc: opts.bcc } : {}) };
+  // Into the queue, which sends within Resend's limits (see email-queue.ts).
+  const { error } = await admin.from('email_queue').insert({
+    payload, priority: opts.priority ?? 1,
+    expires_at: opts.expiresInMinutes ? new Date(Date.now() + opts.expiresInMinutes * 60_000).toISOString() : null,
   });
-  if (!res.ok) {
-    // The record is already saved; the person can ask for the link again.
-    console.error('Email failed', res.status, await res.text());
+  if (error) {
+    console.error('Could not queue the email, sending it directly', error);
+    return (await postToResend(payload)).outcome === 'sent';
   }
-  return res.ok;
+  wakeQueue();
+  return true;
 }
 
 export const statusUrl = (token: string) => `${siteUrl}/tickets?t=${token}`;
@@ -163,8 +167,8 @@ export async function sendPlain(to: string, subject: string, text: string, kicke
 
 // Orientation reminder: one shared email (the same branded layout as the
 // interview email), sent To the organiser with the students in Bcc, in
-// batches of 49 (Resend's 50-recipient cap), spaced under its rate limit.
-// Returns how many students were in batches that went out.
+// batches of 49 (Resend's 50-recipient cap).
+// Returns how many students were in batches that were queued.
 export async function sendOrientationReminderBcc(organiser: string, students: string[], d: { when: string; location: string; note: string }) {
   const mail = layout({ kicker: 'TEDxGUC Orientation Day', title: 'We’re waiting for you!', preheader: `${d.when} · ${d.location}`,
     intro: ['Your TEDxGUC Orientation Day is coming up. Here is when and where.', ...(d.note ? [d.note] : [])],
@@ -172,8 +176,7 @@ export async function sendOrientationReminderBcc(organiser: string, students: st
   let sent = 0;
   for (let i = 0; i < students.length; i += 49) {
     const batch = students.slice(i, i + 49);
-    if (i) await new Promise((r) => setTimeout(r, 600));
-    if (await send(organiser, 'We’re waiting for you: TEDxGUC Orientation Day', mail.html, mail.text, [], { bcc: batch })) sent += batch.length;
+    if (await send(organiser, 'We’re waiting for you: TEDxGUC Orientation Day', mail.html, mail.text, [], { bcc: batch, priority: 5 })) sent += batch.length;
   }
   return sent;
 }
@@ -189,7 +192,7 @@ export async function sendPersonal(to: string, subject: string, text: string, re
 // A short notice with an explicit button (account emails: invites, password links).
 export async function sendNotice(to: string, subject: string, n: { kicker: string; title: string; paragraphs: string[]; code?: string; button?: { label: string; url: string }; after?: string[] }) {
   const mail = layout({ kicker: n.kicker, title: n.title, intro: n.paragraphs, code: n.code, button: n.button, after: n.after });
-  await send(to, subject, mail.html, mail.text);
+  await send(to, subject, mail.html, mail.text, [], n.code ? { priority: 0, expiresInMinutes: 60 } : {});
 }
 
 // Paperwork: a board member writes an email from the portal.

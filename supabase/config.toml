@@ -51,3 +51,7 @@ verify_jwt = true
 # Called by Supabase Cron with the service role key.
 [functions.maintenance]
 verify_jwt = true
+
+# Woken by pg_cron. No input, no output: sends only what is already queued.
+[functions.email-worker]
+verify_jwt = false
